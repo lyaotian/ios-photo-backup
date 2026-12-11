@@ -46,6 +46,9 @@
         "INFOPLIST_KEY_UIApplicationSceneManifest_Generation": "YES",
         "INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents": "YES",
         "INFOPLIST_KEY_UILaunchScreen_Generation": "YES",
+        "INFOPLIST_KEY_NSPhotoLibraryUsageDescription": "用于读取您的所有照片和视频以备份至远程电脑，并在您主动确认后一键清理已备份的本地文件。",
+        "INFOPLIST_KEY_NSPhotoLibraryAddUsageDescription": "用于在您确认后删除已备份的照片和视频。",
+        "INFOPLIST_KEY_NSLocalNetworkUsageDescription": "用于发现并连接您局域网内的个人电脑或存储设备以传输备份文件。",
         "INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad": "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight",
         "INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone": "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight",
         "LD_RUNPATH_SEARCH_PATHS": [

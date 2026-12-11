@@ -12,7 +12,8 @@ import SwiftData
 struct ios_photo_backupApp: App {
     var sharedModelContainer: ModelContainer = {
         let schema = Schema([
-            Item.self,
+            BackupRecord.self,
+            ServerConfiguration.self,
         ])
         let modelConfiguration = ModelConfiguration(schema: schema, isStoredInMemoryOnly: false)
 
