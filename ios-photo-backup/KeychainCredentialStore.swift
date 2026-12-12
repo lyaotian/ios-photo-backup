@@ -33,6 +33,16 @@ enum KeychainCredentialStore {
         return String(data: data, encoding: .utf8)
     }
 
+    static func deletePassword(account: String) throws {
+        let query: [String: Any] = [kSecClass as String: kSecClassGenericPassword,
+                                    kSecAttrService as String: service,
+                                    kSecAttrAccount as String: account]
+        let status = SecItemDelete(query as CFDictionary)
+        guard status == errSecSuccess || status == errSecItemNotFound else {
+            throw KeychainError(status: status)
+        }
+    }
+
     struct KeychainError: LocalizedError {
         let status: OSStatus
         var errorDescription: String? {

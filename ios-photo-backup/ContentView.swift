@@ -8,19 +8,24 @@ struct ContentView: View {
     @Environment(\.modelContext) private var modelContext
     @Environment(\.scenePhase) private var scenePhase
     @Query(sort: \BackupRecord.creationDate) private var records: [BackupRecord]
-    @Query private var servers: [ServerConfiguration]
+    @Query(sort: \ServerConfiguration.name) private var servers: [ServerConfiguration]
+    @AppStorage("selectedBackupServerID") private var selectedServerID = ""
     @State private var selection = 0
     @State private var authorization = PHPhotoLibrary.authorizationStatus(for: .readWrite)
     @State private var assetCount = 0
     @State private var videoCount = 0
     @State private var isScanning = false
     @State private var showingDeleteConfirmation = false
+    @State private var showingDestinationPicker = false
+    @State private var startsBackupAfterChoosing = false
     @State private var alertMessage: String?
-    @State private var showSettingsAlert = false
 
     private var completedRecords: [BackupRecord] { records.filter { $0.status == .completed } }
     private var pendingCount: Int { max(0, assetCount - records.filter { $0.status == .completed || $0.status == .deletedLocally }.count) }
     private var hasFullAccess: Bool { authorization == .authorized }
+    private var selectedServer: ServerConfiguration? {
+        servers.first(where: { $0.credentialIdentifier == selectedServerID }) ?? servers.first
+    }
 
     var body: some View {
         Group {
@@ -34,7 +39,13 @@ struct ContentView: View {
                 permissionPage
             }
         }
-        .task { await refreshAuthorization(); scanLibrary() }
+        .task {
+            await refreshAuthorization()
+            if selectedServerID.isEmpty, let firstServer = servers.first {
+                selectedServerID = firstServer.credentialIdentifier
+            }
+            scanLibrary()
+        }
         .onChange(of: scenePhase) { _, phase in
             if phase == .active { Task { await refreshAuthorization(); scanLibrary() } }
         }
@@ -47,50 +58,183 @@ struct ContentView: View {
         .alert("提示", isPresented: Binding(get: { alertMessage != nil }, set: { if !$0 { alertMessage = nil } })) {
             Button("好", role: .cancel) { alertMessage = nil }
         } message: { Text(alertMessage ?? "") }
+        .sheet(isPresented: $showingDestinationPicker) {
+            destinationPicker
+                .presentationDetents([.medium, .large])
+                .presentationDragIndicator(.visible)
+        }
     }
 
     private var backupHome: some View {
         NavigationStack {
-            List {
-                Section("远程电脑") {
-                    if let server = servers.first {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 22) {
+                    VStack(alignment: .leading, spacing: 6) {
+                        Text("照片备份")
+                            .font(.largeTitle.bold())
+                        Text("把珍贵的照片和视频安全保存到你的电脑")
+                            .font(.subheadline).foregroundStyle(.secondary)
+                    }
+                    .padding(.top, 10)
+
+                    destinationCard
+
+                    VStack(alignment: .leading, spacing: 12) {
                         HStack {
-                            Image(systemName: "externaldrive.connected.to.line.below").foregroundStyle(.tint)
-                            VStack(alignment: .leading) {
-                                Text(server.name).font(.headline)
-                                Text(server.host.isEmpty ? "尚未填写主机地址" : "SFTP · \(server.host):\(server.port)")
-                                    .font(.caption).foregroundStyle(.secondary)
-                            }
+                            Text("图库概览").font(.title3.bold())
                             Spacer()
-                            Button("配置") { selection = 2 }.buttonStyle(.borderless)
+                            if isScanning { ProgressView().controlSize(.small) }
                         }
-                    } else {
-                        Button("添加远程电脑") { selection = 2 }
+                        HStack(spacing: 10) {
+                            NavigationLink {
+                                GalleryPreviewView(backedUpIdentifiers: Set(records.filter { $0.status == .completed }.map(\.localIdentifier)))
+                            } label: {
+                                BackupStatCard(title: "照片与视频", value: "\(assetCount)", detail: "浏览图库", symbol: "photo.stack", tint: .blue)
+                            }
+                            .buttonStyle(.plain)
+                            BackupStatCard(title: "待备份", value: "\(pendingCount)", detail: "项待处理", symbol: "arrow.up.circle", tint: .orange)
+                        }
+                        HStack(spacing: 10) {
+                            BackupStatCard(title: "其中视频", value: "\(videoCount)", detail: "段视频", symbol: "video", tint: .purple)
+                            BackupStatCard(title: "已备份", value: "\(records.filter { $0.status == .completed || $0.status == .deletedLocally }.count)", detail: "项已保存", symbol: "checkmark.icloud", tint: .green)
+                        }
                     }
+
+                    VStack(spacing: 10) {
+                        Button { beginBackupSelection() } label: {
+                            Label("开始备份", systemImage: "arrow.up.to.line")
+                                .font(.headline)
+                                .frame(maxWidth: .infinity)
+                                .padding(.vertical, 15)
+                        }
+                        .buttonStyle(.borderedProminent)
+                        .tint(.blue)
+                        .disabled(assetCount == 0 || isScanning)
+                        Text("开始前可以选择本次备份的远程电脑")
+                            .font(.footnote).foregroundStyle(.secondary)
+                    }
+                    .padding(.top, 2)
                 }
-                Section("图库状态") {
-                    NavigationLink {
-                        GalleryPreviewView(backedUpIdentifiers: Set(records.filter { $0.status == .completed }.map(\.localIdentifier)))
-                    } label: {
-                        LabeledContent("照片与视频", value: isScanning ? "扫描中…" : "\(assetCount) 项")
-                    }
-                    LabeledContent("其中视频", value: "\(videoCount) 项")
-                    LabeledContent("已备份", value: "\(records.filter { $0.status == .completed || $0.status == .deletedLocally }.count) 项")
-                    LabeledContent("待备份", value: "\(pendingCount) 项")
-                }
-                Section {
-                    Button { alertMessage = "SFTP 连接配置和目录读写测试已实现，照片上传与备份队列尚未接入。" } label: {
-                        Label("开始备份", systemImage: "arrow.up.to.line").frame(maxWidth: .infinity)
-                    }
-                    .buttonStyle(.borderedProminent)
-                    .disabled(assetCount == 0)
-                    Text("SFTP 连接已支持；照片上传与备份队列尚未接入，当前不会上传或标记照片。")
-                        .font(.footnote).foregroundStyle(.secondary)
+                .padding(.horizontal, 18)
+                .padding(.bottom, 26)
+            }
+            .background(Color(uiColor: .systemGroupedBackground))
+            .toolbar {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button { scanLibrary() } label: { Image(systemName: "arrow.clockwise") }
+                        .accessibilityLabel("刷新图库")
                 }
             }
-            .navigationTitle("照片备份")
-            .toolbar { ToolbarItem(placement: .topBarTrailing) { Button("刷新") { scanLibrary() } } }
         }
+    }
+
+    private var destinationCard: some View {
+        Button {
+            if servers.isEmpty {
+                selection = 2
+            } else {
+                startsBackupAfterChoosing = false
+                showingDestinationPicker = true
+            }
+        } label: {
+            HStack(spacing: 14) {
+                Image(systemName: "externaldrive.connected.to.line.below.fill")
+                    .font(.title2)
+                    .foregroundStyle(.white)
+                    .frame(width: 50, height: 50)
+                    .background(.blue.gradient, in: RoundedRectangle(cornerRadius: 15))
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("备份目标").font(.caption).foregroundStyle(.secondary)
+                    if let server = selectedServer {
+                        Text(server.name).font(.headline).foregroundStyle(.primary)
+                        Text("SFTP · \(server.host):\(server.port)")
+                            .font(.caption).foregroundStyle(.secondary)
+                    } else {
+                        Text("添加一台远程电脑").font(.headline).foregroundStyle(.primary)
+                        Text("目前还没有配置 SFTP 服务器").font(.caption).foregroundStyle(.secondary)
+                    }
+                }
+                Spacer(minLength: 2)
+                Image(systemName: "chevron.right").font(.footnote.bold()).foregroundStyle(.tertiary)
+            }
+            .padding(15)
+            .background(Color(uiColor: .secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 20))
+            .overlay(alignment: .topTrailing) {
+                if servers.count > 1 {
+                    Text("\(servers.count) 台")
+                        .font(.caption2.weight(.semibold))
+                        .padding(.horizontal, 8).padding(.vertical, 4)
+                        .background(.blue.opacity(0.12), in: Capsule())
+                        .foregroundStyle(.blue)
+                        .padding(10)
+                }
+            }
+        }
+        .buttonStyle(.plain)
+    }
+
+    private var destinationPicker: some View {
+        NavigationStack {
+            List {
+                Section {
+                    Text("请选择本次备份的目标电脑。选择会保存为下次默认目标，也可在每次备份前更改。")
+                        .font(.footnote).foregroundStyle(.secondary)
+                }
+                Section("SFTP 远程电脑") {
+                    ForEach(servers) { server in
+                        Button {
+                            selectedServerID = server.credentialIdentifier
+                            showingDestinationPicker = false
+                            if startsBackupAfterChoosing {
+                                alertMessage = "已选择「\(server.name)」作为本次备份目标。SFTP 上传队列尚未接入，目前不会开始上传照片。"
+                            }
+                        } label: {
+                            HStack(spacing: 12) {
+                                Image(systemName: "externaldrive")
+                                    .font(.title3).foregroundStyle(.blue)
+                                    .frame(width: 38, height: 38)
+                                    .background(.blue.opacity(0.1), in: RoundedRectangle(cornerRadius: 11))
+                                VStack(alignment: .leading, spacing: 3) {
+                                    Text(server.name).font(.headline).foregroundStyle(.primary)
+                                    Text("\(server.host):\(server.port) · \(server.basePath)")
+                                        .font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                                }
+                                Spacer()
+                                if server.credentialIdentifier == selectedServerID {
+                                    Image(systemName: "checkmark.circle.fill").foregroundStyle(.green)
+                                }
+                            }
+                            .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
+                Section {
+                    Button {
+                        showingDestinationPicker = false
+                        selection = 2
+                    } label: {
+                        Label("管理或添加远程电脑", systemImage: "plus.circle")
+                    }
+                }
+            }
+            .navigationTitle("选择备份目标")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button("完成") { showingDestinationPicker = false }
+                }
+            }
+        }
+    }
+
+    private func beginBackupSelection() {
+        guard !servers.isEmpty else {
+            alertMessage = "请先在设置中添加并测试一台 SFTP 远程电脑。"
+            return
+        }
+        startsBackupAfterChoosing = true
+        showingDestinationPicker = true
     }
 
     private var cleanupPage: some View {
@@ -132,10 +276,20 @@ struct ContentView: View {
         NavigationStack {
             List {
                 Section("远程电脑连接") {
-                    if let server = servers.first {
-                        ServerEditor(server: server)
+                    NavigationLink {
+                        RemoteServerManagerView()
+                    } label: {
+                        HStack {
+                            Label("管理远程电脑", systemImage: "externaldrive.connected.to.line.below")
+                            Spacer()
+                            Text("\(servers.count) 台").foregroundStyle(.secondary)
+                        }
+                    }
+                    if let server = selectedServer {
+                        LabeledContent("默认备份目标", value: server.name)
                     } else {
-                        ServerEditor(server: nil) { config in modelContext.insert(config) }
+                        Text("添加远程电脑后，可在开始备份时选择目标。")
+                            .font(.footnote).foregroundStyle(.secondary)
                     }
                 }
                 Section("图库") {
@@ -409,9 +563,11 @@ private struct ServerEditor: View {
     @State private var connectionResult: String?
     @State private var hasLoadedPassword = false
     @State private var isNewConfiguration: Bool
+    private let onSaved: (() -> Void)?
 
-    init(server: ServerConfiguration?, onCreate: ((ServerConfiguration) -> Void)? = nil) {
+    init(server: ServerConfiguration?, onCreate: ((ServerConfiguration) -> Void)? = nil, onSaved: (() -> Void)? = nil) {
         self.onCreate = onCreate
+        self.onSaved = onSaved
         self.server = server ?? ServerConfiguration()
         self._isNewConfiguration = State(initialValue: server == nil)
     }
@@ -475,6 +631,7 @@ private struct ServerEditor: View {
             }
             try modelContext.save()
             connectionResult = "配置已安全保存。"
+            onSaved?()
         } catch {
             connectionResult = "保存失败：\(error.localizedDescription)"
         }
@@ -508,5 +665,173 @@ private struct ServerEditor: View {
             connectionResult = "连接失败：\(error.localizedDescription)"
         }
         isTesting = false
+    }
+}
+
+private struct BackupStatCard: View {
+    let title: String
+    let value: String
+    let detail: String
+    let symbol: String
+    let tint: Color
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Image(systemName: symbol)
+                .font(.title3.weight(.semibold))
+                .foregroundStyle(tint)
+                .frame(width: 38, height: 38)
+                .background(tint.opacity(0.12), in: RoundedRectangle(cornerRadius: 12))
+            Text(value).font(.title2.bold()).contentTransition(.numericText())
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title).font(.subheadline.weight(.semibold)).foregroundStyle(.primary)
+                Text(detail).font(.caption).foregroundStyle(.secondary)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(14)
+        .background(Color(uiColor: .secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 18))
+    }
+}
+
+private struct RemoteServerManagerView: View {
+    @Environment(\.modelContext) private var modelContext
+    @Query(sort: \ServerConfiguration.name) private var servers: [ServerConfiguration]
+    @AppStorage("selectedBackupServerID") private var selectedServerID = ""
+    @State private var showingAddServer = false
+
+    var body: some View {
+        List {
+            if servers.isEmpty {
+                ContentUnavailableView {
+                    Label("还没有远程电脑", systemImage: "externaldrive.badge.plus")
+                } description: {
+                    Text("添加一台支持 SFTP 的电脑，再测试连接与目录读写权限。")
+                } actions: {
+                    Button("添加远程电脑") { showingAddServer = true }
+                        .buttonStyle(.borderedProminent)
+                }
+                .listRowBackground(Color.clear)
+            } else {
+                Section {
+                    ForEach(servers) { server in
+                        HStack(spacing: 10) {
+                            NavigationLink {
+                                ServerConfigurationForm(server: server)
+                            } label: {
+                                VStack(alignment: .leading, spacing: 4) {
+                                    HStack(spacing: 7) {
+                                        Text(server.name).font(.headline)
+                                        if selectedServerID == server.credentialIdentifier {
+                                            Text("默认")
+                                                .font(.caption2.weight(.semibold))
+                                                .padding(.horizontal, 7).padding(.vertical, 3)
+                                                .background(.green.opacity(0.12), in: Capsule())
+                                                .foregroundStyle(.green)
+                                        }
+                                    }
+                                    Text("SFTP · \(server.host):\(server.port)")
+                                        .font(.caption).foregroundStyle(.secondary)
+                                    Text(server.basePath.isEmpty ? "目标目录：用户主目录" : server.basePath)
+                                        .font(.caption2).foregroundStyle(.tertiary).lineLimit(1)
+                                }
+                                .padding(.vertical, 5)
+                            }
+                            Button {
+                                selectedServerID = server.credentialIdentifier
+                            } label: {
+                                Image(systemName: selectedServerID == server.credentialIdentifier ? "checkmark.circle.fill" : "circle")
+                                    .font(.title3)
+                                    .foregroundStyle(selectedServerID == server.credentialIdentifier ? Color.green : Color.secondary)
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityLabel(selectedServerID == server.credentialIdentifier ? "默认备份电脑" : "设为默认备份电脑")
+                        }
+                        .swipeActions {
+                            Button(role: .destructive) { delete(server) } label: {
+                                Label("删除", systemImage: "trash")
+                            }
+                        }
+                    }
+                } header: {
+                    Text("已保存的远程电脑")
+                } footer: {
+                    Text("点选右侧圆圈可设为默认目标。每次开始备份前仍可选择其他电脑。")
+                }
+            }
+
+            Section {
+                Label("只支持 SFTP（SSH）", systemImage: "lock.shield")
+                Text("登录密码保存在 iOS 钥匙串。建议只连接你信任的服务器。")
+                    .font(.footnote).foregroundStyle(.secondary)
+            }
+        }
+        .navigationTitle("远程电脑")
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            ToolbarItem(placement: .topBarTrailing) {
+                Button { showingAddServer = true } label: { Image(systemName: "plus") }
+                    .accessibilityLabel("添加远程电脑")
+            }
+        }
+        .sheet(isPresented: $showingAddServer) {
+            NavigationStack {
+                ServerConfigurationForm(server: nil, onCreate: { server in
+                    modelContext.insert(server)
+                    selectedServerID = server.credentialIdentifier
+                }, onSaved: {
+                    showingAddServer = false
+                })
+            }
+        }
+    }
+
+    private func delete(_ server: ServerConfiguration) {
+        try? KeychainCredentialStore.deletePassword(account: server.credentialIdentifier)
+        if selectedServerID == server.credentialIdentifier {
+            selectedServerID = servers.first(where: { $0.credentialIdentifier != server.credentialIdentifier })?.credentialIdentifier ?? ""
+        }
+        modelContext.delete(server)
+        try? modelContext.save()
+    }
+}
+
+private struct ServerConfigurationForm: View {
+    @Environment(\.dismiss) private var dismiss
+    let server: ServerConfiguration?
+    let onCreate: ((ServerConfiguration) -> Void)?
+    let onSaved: (() -> Void)?
+
+    init(server: ServerConfiguration?, onCreate: ((ServerConfiguration) -> Void)? = nil, onSaved: (() -> Void)? = nil) {
+        self.server = server
+        self.onCreate = onCreate
+        self.onSaved = onSaved
+    }
+
+    var body: some View {
+        Form {
+            Section {
+                ServerEditor(server: server, onCreate: onCreate) {
+                    onSaved?()
+                    dismiss()
+                }
+            } header: {
+                Text("SFTP 连接信息")
+            } footer: {
+                Text("保存后可测试 SSH 登录及目标目录读写。新建连接会安全保存在本机。")
+            }
+        }
+        .navigationTitle(server == nil ? "添加远程电脑" : "编辑远程电脑")
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            if server == nil {
+                ToolbarItem(placement: .topBarLeading) {
+                    Button("取消") {
+                        onSaved?()
+                        dismiss()
+                    }
+                }
+            }
+        }
     }
 }
