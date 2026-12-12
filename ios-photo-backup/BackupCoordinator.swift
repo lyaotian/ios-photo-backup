@@ -38,9 +38,7 @@ final class BackupCoordinator: ObservableObject {
         isRunning = true
         self.destinationName = destinationName
         destinationAddress = "\(details.host):\(details.port)"
-        let queue = records
-            .filter { $0.status == .pending || $0.status == .failed || $0.status == .uploading }
-            .sorted { ($0.creationDate ?? .distantPast) < ($1.creationDate ?? .distantPast) }
+        let queue = BackupPlanning.queue(records)
         totalCount = queue.count
         guard !queue.isEmpty else {
             phase = "没有待备份项目"
@@ -92,9 +90,16 @@ final class BackupCoordinator: ObservableObject {
         }
 
         do {
-            let folder = try await client.resolve(relativeFolder(for: asset.creationDate))
+            let folder = try await client.resolve(BackupPlanning.relativeDirectory(for: asset.creationDate))
             try await client.ensureDirectory(at: folder)
-            let names = remoteFileNames(resources, asset: asset)
+            let descriptors = resources.map {
+                BackupResourceDescriptor(fileExtension: fileExtension(for: $0), kind: resourceTypeName($0.type))
+            }
+            let names = BackupPlanning.fileNames(
+                for: descriptors,
+                creationDate: asset.creationDate,
+                localIdentifier: asset.localIdentifier
+            )
 
             for (index, resource) in resources.enumerated() {
                 try Task.checkCancellation()
@@ -152,45 +157,6 @@ final class BackupCoordinator: ObservableObject {
         speedBytesPerSecond = Int64(Double(bytesSent - lastSpeedSampleBytes) / elapsed)
         lastSpeedSampleAt = now
         lastSpeedSampleBytes = bytesSent
-    }
-
-    private func relativeFolder(for date: Date?) -> String {
-        guard let date else { return "UnknownDate" }
-        let yearFormatter = DateFormatter()
-        yearFormatter.dateFormat = "yyyy"
-        let monthFormatter = DateFormatter()
-        monthFormatter.dateFormat = "yyyy-MM"
-        return "\(yearFormatter.string(from: date))/\(monthFormatter.string(from: date))"
-    }
-
-    private func remoteFileNames(_ resources: [PHAssetResource], asset: PHAsset) -> [String] {
-        let base = datePrefix(asset.creationDate) + "_" + shortIdentifier(asset.localIdentifier)
-        let extensions = resources.map { fileExtension(for: $0) }
-        let extensionCounts = Dictionary(grouping: extensions, by: { $0 }).mapValues(\.count)
-        var seen: [String: Int] = [:]
-
-        return resources.enumerated().map { index, resource in
-            let ext = extensions[index]
-            let occurrence = seen[ext, default: 0]
-            seen[ext] = occurrence + 1
-            let duplicateSuffix = (extensionCounts[ext] ?? 0) > 1
-                ? "_\(resourceTypeName(resource.type))_\(occurrence + 1)"
-                : ""
-            return "\(base)\(duplicateSuffix).\(ext)"
-        }
-    }
-
-    private func datePrefix(_ date: Date?) -> String {
-        guard let date else { return "UnknownDate" }
-        let formatter = DateFormatter()
-        formatter.dateFormat = "yyyyMMdd_HHmmss"
-        return formatter.string(from: date)
-    }
-
-    private func shortIdentifier(_ identifier: String) -> String {
-        let component = identifier.split(separator: "/").first.map(String.init) ?? identifier
-        let safe = component.filter { $0.isLetter || $0.isNumber }
-        return String(safe.prefix(8)).uppercased()
     }
 
     private func fileExtension(for resource: PHAssetResource) -> String {
