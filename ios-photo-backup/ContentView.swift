@@ -58,7 +58,7 @@ struct ContentView: View {
                             Image(systemName: "externaldrive.connected.to.line.below").foregroundStyle(.tint)
                             VStack(alignment: .leading) {
                                 Text(server.name).font(.headline)
-                                Text(server.host.isEmpty ? "尚未填写主机地址" : "\(server.protocolName) · \(server.host):\(server.port)")
+                                Text(server.host.isEmpty ? "尚未填写主机地址" : "SFTP · \(server.host):\(server.port)")
                                     .font(.caption).foregroundStyle(.secondary)
                             }
                             Spacer()
@@ -79,12 +79,12 @@ struct ContentView: View {
                     LabeledContent("待备份", value: "\(pendingCount) 项")
                 }
                 Section {
-                    Button { alertMessage = "远程传输模块尚未接入，当前可完成相册授权、扫描与清理管理。配置界面会保存连接参数。" } label: {
+                    Button { alertMessage = "SFTP 连接配置和目录读写测试已实现，照片上传与备份队列尚未接入。" } label: {
                         Label("开始备份", systemImage: "arrow.up.to.line").frame(maxWidth: .infinity)
                     }
                     .buttonStyle(.borderedProminent)
                     .disabled(assetCount == 0)
-                    Text("备份期间请保持 App 在前台运行。连接协议传输尚未接入，当前不会上传或标记任何照片。")
+                    Text("SFTP 连接已支持；照片上传与备份队列尚未接入，当前不会上传或标记照片。")
                         .font(.footnote).foregroundStyle(.secondary)
                 }
             }
@@ -150,7 +150,7 @@ struct ContentView: View {
                         .foregroundStyle(.secondary)
                 }
                 Section("传输安全") {
-                    Text("外网传输建议使用 SFTP 或 FTPS。密码与 SSH 私钥的 Keychain 保存将在对应传输模块接入时启用。")
+                    Text("当前仅提供 SFTP。密码使用 iOS 钥匙串保存；暂不支持 SSH 私钥登录。连接时会加密传输，但目前尚未固定校验服务器主机密钥，请只连接可信的服务器。")
                         .font(.footnote).foregroundStyle(.secondary)
                 }
             }
@@ -185,7 +185,8 @@ struct ContentView: View {
     private func scanLibrary() {
         guard authorization == .authorized else { return }
         isScanning = true
-        Task.detached(priority: .userInitiated) {
+        Task {
+            let scanResult = await Task.detached(priority: .userInitiated) {
             let options = PHFetchOptions()
             options.sortDescriptors = [NSSortDescriptor(key: "creationDate", ascending: true)]
             let assets = PHAsset.fetchAssets(with: options)
@@ -197,12 +198,14 @@ struct ContentView: View {
                 if asset.mediaType == .video { videos += 1 } else { photos += 1 }
                 discovered.append((asset.localIdentifier, asset.mediaType.rawValue, asset.creationDate))
             }
+                return (photos, videos, discovered)
+            }.value
             await MainActor.run {
-                assetCount = photos + videos
-                videoCount = videos
+                assetCount = scanResult.0 + scanResult.1
+                videoCount = scanResult.1
                 let existing = (try? modelContext.fetch(FetchDescriptor<BackupRecord>())) ?? []
                 let known = Set(existing.map(\.localIdentifier))
-                for (identifier, mediaType, date) in discovered where !known.contains(identifier) {
+                for (identifier, mediaType, date) in scanResult.2 where !known.contains(identifier) {
                     modelContext.insert(BackupRecord(localIdentifier: identifier, mediaType: mediaType, creationDate: date))
                 }
                 try? modelContext.save()
@@ -401,36 +404,109 @@ private struct ServerEditor: View {
     @Environment(\.modelContext) private var modelContext
     @Bindable var server: ServerConfiguration
     private let onCreate: ((ServerConfiguration) -> Void)?
+    @State private var password = ""
+    @State private var isTesting = false
+    @State private var connectionResult: String?
+    @State private var hasLoadedPassword = false
+    @State private var isNewConfiguration: Bool
 
     init(server: ServerConfiguration?, onCreate: ((ServerConfiguration) -> Void)? = nil) {
         self.onCreate = onCreate
         self.server = server ?? ServerConfiguration()
-        self.isNew = server == nil
+        self._isNewConfiguration = State(initialValue: server == nil)
     }
-    private let isNew: Bool
 
     var body: some View {
-        TextField("配置名称", text: $server.name)
-        Picker("协议", selection: $server.protocolName) {
-            ForEach(RemoteProtocol.allCases) { proto in Text(proto.rawValue).tag(proto.rawValue) }
-        }
-        TextField("主机地址", text: $server.host).textInputAutocapitalization(.never).autocorrectionDisabled()
-        TextField("端口", value: $server.port, format: .number).keyboardType(.numberPad)
-            .onChange(of: server.protocolName) { _, name in
-                if let proto = RemoteProtocol(rawValue: name) { server.port = proto.defaultPort }
+        VStack(alignment: .leading, spacing: 12) {
+            TextField("配置名称", text: $server.name)
+            TextField("主机地址（IP 或域名）", text: $server.host)
+                .textInputAutocapitalization(.never).autocorrectionDisabled()
+                .keyboardType(.URL)
+            TextField("端口", value: $server.port, format: .number).keyboardType(.numberPad)
+            TextField("目标目录", text: $server.basePath)
+                .textInputAutocapitalization(.never).autocorrectionDisabled()
+            TextField("用户名", text: $server.username)
+                .textInputAutocapitalization(.never).autocorrectionDisabled()
+            SecureField(hasLoadedPassword ? "密码（留空则保持不变）" : "SFTP 密码", text: $password)
+
+            Button("保存 SFTP 配置") { saveConfiguration() }
+                .disabled(server.host.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+            Button {
+                Task { await testConnection() }
+            } label: {
+                if isTesting {
+                    HStack { ProgressView(); Text("正在测试连接…") }
+                } else {
+                    Label("测试连接与目录读写", systemImage: "network")
+                }
             }
-        if server.protocolName == RemoteProtocol.smb.rawValue { TextField("共享名称", text: $server.shareName) }
-        TextField("目标目录", text: $server.basePath).textInputAutocapitalization(.never)
-        TextField("用户名", text: $server.username).textInputAutocapitalization(.never)
-        if isNew {
-            Button("保存连接配置") {
-                guard !server.host.trimmingCharacters(in: .whitespaces).isEmpty else { return }
-                if let onCreate { onCreate(server) } else { modelContext.insert(server) }
+            .disabled(isTesting || server.host.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+
+            if let connectionResult {
+                Text(connectionResult)
+                    .font(.footnote)
+                    .foregroundStyle(connectionResult.hasPrefix("连接成功") ? .green : .red)
+                    .textSelection(.enabled)
             }
-            .disabled(server.host.trimmingCharacters(in: .whitespaces).isEmpty)
-        } else {
-            Text("配置自动保存在本机。请在接入传输模块后使用测试连接。 ")
+            Text("端口默认 22。测试会在目标目录创建一个临时文件、回读校验后删除。")
                 .font(.caption).foregroundStyle(.secondary)
         }
+        .task { loadSavedPassword() }
+    }
+
+    private func loadSavedPassword() {
+        guard !hasLoadedPassword else { return }
+        if !isNew {
+            password = (try? KeychainCredentialStore.password(account: server.credentialIdentifier)) ?? ""
+        }
+        hasLoadedPassword = true
+    }
+
+    private var isNew: Bool { isNewConfiguration }
+
+    private func saveConfiguration() {
+        do {
+            if !password.isEmpty {
+                try KeychainCredentialStore.save(password: password, account: server.credentialIdentifier)
+            }
+            if isNew {
+                onCreate?(server)
+                isNewConfiguration = false
+            }
+            try modelContext.save()
+            connectionResult = "配置已安全保存。"
+        } catch {
+            connectionResult = "保存失败：\(error.localizedDescription)"
+        }
+    }
+
+    @MainActor private func testConnection() async {
+        isTesting = true
+        connectionResult = nil
+        do {
+            if !password.isEmpty {
+                try KeychainCredentialStore.save(password: password, account: server.credentialIdentifier)
+            }
+            if isNew {
+                onCreate?(server)
+                isNewConfiguration = false
+            }
+            try modelContext.save()
+            let secret = password.isEmpty
+                ? try KeychainCredentialStore.password(account: server.credentialIdentifier)
+                : password
+            guard let secret, !secret.isEmpty else { throw SFTPConnectionService.SFTPConnectionError.missingCredentials }
+            let details = SFTPConnectionDetails(
+                host: server.host.trimmingCharacters(in: .whitespacesAndNewlines),
+                port: server.port,
+                username: server.username.trimmingCharacters(in: .whitespacesAndNewlines),
+                password: secret,
+                basePath: server.basePath
+            )
+            connectionResult = try await SFTPConnectionService.test(details: details)
+        } catch {
+            connectionResult = "连接失败：\(error.localizedDescription)"
+        }
+        isTesting = false
     }
 }

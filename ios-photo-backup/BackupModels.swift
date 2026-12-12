@@ -30,33 +30,23 @@ final class BackupRecord {
     }
 }
 
-enum RemoteProtocol: String, CaseIterable, Identifiable {
-    case smb = "SMB 2/3", sftp = "SFTP", ftp = "FTP", ftps = "FTPS"
-    var id: String { rawValue }
-    var defaultPort: Int {
-        switch self { case .smb: 445; case .sftp: 22; case .ftp, .ftps: 21 }
-    }
-}
-
 @Model
 final class ServerConfiguration {
     var name: String
-    var protocolName: String
     var host: String
     var port: Int
-    var shareName: String
     var basePath: String
     var username: String
     var isActive: Bool
+    var credentialIdentifier: String
 
-    init(name: String = "我的电脑", protocolName: String = RemoteProtocol.sftp.rawValue, host: String = "", port: Int = 22, shareName: String = "", basePath: String = "iPhoneBackup", username: String = "", isActive: Bool = true) {
+    init(name: String = "我的电脑", host: String = "", port: Int = 22, basePath: String = "iPhoneBackup", username: String = "", isActive: Bool = true, credentialIdentifier: String = UUID().uuidString) {
         self.name = name
-        self.protocolName = protocolName
         self.host = host
         self.port = port
-        self.shareName = shareName
         self.basePath = basePath
         self.username = username
         self.isActive = isActive
+        self.credentialIdentifier = credentialIdentifier
     }
 }
