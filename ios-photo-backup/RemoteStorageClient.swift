@@ -29,13 +29,13 @@ actor PhotoResourceStreamer {
     private let manager = PHAssetResourceManager.default()
     private let chunkSize = 2 * 1024 * 1024
 
-    func stream(_ resource: PHAssetResource, to client: RemoteStorageClient, path: String,
+    func stream(_ resource: PHAssetResource, to client: RemoteStorageClient, path: String, allowICloudDownload: Bool, pauseGate: BackupPauseGate,
                 progress: @escaping @MainActor @Sendable (Double) -> Void = { _ in },
                 bytesSent: @escaping @MainActor @Sendable (Int) -> Void = { _ in }) async throws {
         let temporaryPath = path + ".uploading.tmp"
         try await client.beginFile(at: temporaryPath)
         let options = PHAssetResourceRequestOptions()
-        options.isNetworkAccessAllowed = true
+        options.isNetworkAccessAllowed = allowICloudDownload
         options.progressHandler = { value in
             Task { @MainActor in progress(value) }
         }
@@ -62,6 +62,7 @@ actor PhotoResourceStreamer {
             }
             var buffer = Data()
             for try await data in chunks {
+                await pauseGate.waitUntilResumed()
                 buffer.append(data)
                 if buffer.count >= chunkSize {
                     do { try await client.write(buffer, to: temporaryPath) }

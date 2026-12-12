@@ -7,6 +7,7 @@ import UniformTypeIdentifiers
 @MainActor
 final class BackupCoordinator: ObservableObject {
     @Published private(set) var isRunning = false
+    @Published private(set) var isPaused = false
     @Published private(set) var isFinished = false
     @Published private(set) var phase = "等待上传"
     @Published private(set) var currentItem = ""
@@ -24,6 +25,8 @@ final class BackupCoordinator: ObservableObject {
 
     private let streamer = PhotoResourceStreamer()
     private let photoLibrary = PHAssetResourceManager.default()
+    private var pauseGate = BackupPauseGate()
+    private var phaseBeforePause = "等待上传"
     private var lastSpeedSampleAt = Date()
     private var lastSpeedSampleBytes: Int64 = 0
 
@@ -32,7 +35,28 @@ final class BackupCoordinator: ObservableObject {
         return min(1, Double(finishedCount + failedCount) / Double(totalCount))
     }
 
-    func start(records: [BackupRecord], details: SFTPConnectionDetails, destinationName: String, context: ModelContext) async {
+    func pauseSync() async {
+        guard isRunning, !isPaused else { return }
+        isPaused = true
+        phaseBeforePause = phase
+        phase = "同步已暂停"
+        await pauseGate.pause()
+    }
+
+    func resumeSync() async {
+        guard isRunning, isPaused else { return }
+        await pauseGate.resume()
+        isPaused = false
+        phase = phaseBeforePause
+    }
+
+    func start(
+        records: [BackupRecord],
+        details: SFTPConnectionDetails,
+        destinationName: String,
+        allowICloudDownload: Bool,
+        context: ModelContext
+    ) async {
         guard !isRunning else { return }
         reset()
         isRunning = true
@@ -53,8 +77,9 @@ final class BackupCoordinator: ObservableObject {
             try await client.connect()
             phase = "等待上传"
             for record in queue {
+                await pauseGate.waitUntilResumed()
                 try Task.checkCancellation()
-                try await upload(record, using: client, context: context)
+                try await upload(record, using: client, allowICloudDownload: allowICloudDownload, context: context)
             }
             phase = failedCount == 0 ? "备份完成" : "备份完成，部分项目失败"
             try? context.save()
@@ -69,7 +94,12 @@ final class BackupCoordinator: ObservableObject {
         isFinished = true
     }
 
-    private func upload(_ record: BackupRecord, using client: SFTPRemoteStorageClient, context: ModelContext) async throws {
+    private func upload(
+        _ record: BackupRecord,
+        using client: SFTPRemoteStorageClient,
+        allowICloudDownload: Bool,
+        context: ModelContext
+    ) async throws {
         record.status = .uploading
         record.errorMessage = nil
         record.totalBytes = 0
@@ -102,6 +132,7 @@ final class BackupCoordinator: ObservableObject {
             )
 
             for (index, resource) in resources.enumerated() {
+                await pauseGate.waitUntilResumed()
                 try Task.checkCancellation()
                 currentResource = names[index]
                 currentResourceProgress = 0
@@ -111,13 +142,16 @@ final class BackupCoordinator: ObservableObject {
                     resource,
                     to: client,
                     path: filePath,
+                    allowICloudDownload: allowICloudDownload,
+                    pauseGate: pauseGate,
                     progress: { [weak self] value in
-                        self?.phase = "正在从 iCloud 拉取原图"
-                        self?.currentResourceProgress = value
+                        guard let self else { return }
+                        if !self.isPaused { self.phase = "正在从 iCloud 拉取原图" }
+                        self.currentResourceProgress = value
                     },
                     bytesSent: { [weak self] count in
                         guard let self else { return }
-                        self.phase = "正在上传至远程电脑"
+                        if !self.isPaused { self.phase = "正在上传至远程电脑" }
                         self.bytesSent += Int64(count)
                         self.currentAssetBytes += Int64(count)
                         self.updateSpeed()
@@ -138,7 +172,10 @@ final class BackupCoordinator: ObservableObject {
             try? context.save()
             throw CancellationError()
         } catch {
-            markFailed(record, message: error.localizedDescription, context: context)
+            let message = allowICloudDownload
+                ? error.localizedDescription
+                : "\(error.localizedDescription) 若原件仅存储在 iCloud，请在设置中开启「备份 iCloud 文件」后重试。"
+            markFailed(record, message: message, context: context)
         }
     }
 
@@ -187,6 +224,8 @@ final class BackupCoordinator: ObservableObject {
 
     private func reset() {
         isFinished = false
+        isPaused = false
+        pauseGate = BackupPauseGate()
         phase = "等待上传"
         currentItem = ""
         currentResource = ""
@@ -200,5 +239,28 @@ final class BackupCoordinator: ObservableObject {
         errorMessage = nil
         lastSpeedSampleAt = Date()
         lastSpeedSampleBytes = 0
+    }
+}
+
+actor BackupPauseGate {
+    private var isPaused = false
+    private var waiters: [CheckedContinuation<Void, Never>] = []
+
+    func pause() {
+        isPaused = true
+    }
+
+    func resume() {
+        isPaused = false
+        let pending = waiters
+        waiters.removeAll()
+        pending.forEach { $0.resume() }
+    }
+
+    func waitUntilResumed() async {
+        guard isPaused else { return }
+        await withCheckedContinuation { continuation in
+            waiters.append(continuation)
+        }
     }
 }

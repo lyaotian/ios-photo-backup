@@ -11,6 +11,7 @@ struct ContentView: View {
     @Query(sort: \BackupRecord.creationDate) private var records: [BackupRecord]
     @Query(sort: \ServerConfiguration.name) private var servers: [ServerConfiguration]
     @AppStorage("selectedBackupServerID") private var selectedServerID = ""
+    @AppStorage("backupICloudFiles") private var backupICloudFiles = false
     @State private var selection = 0
     @State private var authorization = PHPhotoLibrary.authorizationStatus(for: .readWrite)
     @State private var assetCount = 0
@@ -259,7 +260,13 @@ struct ContentView: View {
                 basePath: server.basePath
             )
             showingBackupProgress = true
-            await backupCoordinator.start(records: records, details: details, destinationName: server.name, context: modelContext)
+            await backupCoordinator.start(
+                records: records,
+                details: details,
+                destinationName: server.name,
+                allowICloudDownload: backupICloudFiles,
+                context: modelContext
+            )
         } catch {
             alertMessage = "无法读取「\(server.name)」的连接密码：\(error.localizedDescription)"
         }
@@ -326,6 +333,13 @@ struct ContentView: View {
                     Button("打开系统设置") { openSettings() }
                 }
                 Section("备份选项") {
+                    Toggle(isOn: $backupICloudFiles) {
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text("备份 iCloud 文件")
+                            Text("开启后，允许备份时从 iCloud 下载尚未存储在本机的照片与视频原件。")
+                                .font(.footnote).foregroundStyle(.secondary)
+                        }
+                    }
                     Label("前台运行时保持屏幕常亮", systemImage: "sun.max")
                         .foregroundStyle(.secondary)
                     Label("自定义相簿不会单独扫描", systemImage: "photo.on.rectangle.angled")
@@ -725,145 +739,203 @@ private struct BackupStatCard: View {
 private struct BackupProgressView: View {
     @ObservedObject var coordinator: BackupCoordinator
     let onClose: () -> Void
+    @State private var showingPowerSavingDisplay = false
 
+    private var processedCount: Int { coordinator.finishedCount + coordinator.failedCount }
     private var progressPercent: Int { Int(coordinator.overallProgress * 100) }
+    private var remainingCount: Int {
+        let itemInProgress = coordinator.isRunning && !coordinator.currentItem.isEmpty ? 1 : 0
+        return max(0, coordinator.totalCount - processedCount - itemInProgress)
+    }
 
     var body: some View {
-        ZStack {
-            Color.black.ignoresSafeArea()
-            VStack(spacing: 0) {
-                HStack(spacing: 12) {
-                    Image(systemName: "externaldrive.connected.to.line.below.fill")
-                        .font(.title3).foregroundStyle(.mint)
-                    VStack(alignment: .leading, spacing: 3) {
-                        Text("SFTP 照片备份").font(.headline).foregroundStyle(.white)
-                        Text("\(coordinator.destinationName) · \(coordinator.destinationAddress)")
-                            .font(.caption).foregroundStyle(.white.opacity(0.58)).lineLimit(1)
-                    }
-                    Spacer()
-                    if coordinator.isFinished {
-                        Button("完成", action: onClose)
-                            .font(.subheadline.weight(.semibold))
-                            .foregroundStyle(.mint)
-                    } else {
-                        ProgressView().tint(.mint)
-                    }
-                }
-                .padding(.horizontal, 22)
-                .padding(.top, 20)
-
-                Spacer(minLength: 34)
-
-                ZStack {
-                    Circle()
-                        .stroke(.white.opacity(0.10), lineWidth: 8)
-                    Circle()
-                        .trim(from: 0, to: coordinator.overallProgress)
-                        .stroke(.mint, style: StrokeStyle(lineWidth: 8, lineCap: .round))
-                        .rotationEffect(.degrees(-90))
-                        .animation(.easeInOut(duration: 0.35), value: coordinator.overallProgress)
-                    VStack(spacing: 5) {
-                        Text("\(progressPercent)%")
-                            .font(.system(size: 44, weight: .semibold, design: .rounded))
-                            .monospacedDigit()
-                            .foregroundStyle(.white)
-                        Text("\(coordinator.finishedCount + coordinator.failedCount) / \(coordinator.totalCount) 项")
-                            .font(.caption.weight(.medium))
-                            .foregroundStyle(.white.opacity(0.55))
-                    }
-                }
-                .frame(width: 184, height: 184)
-
-                Spacer(minLength: 28)
-
-                VStack(spacing: 12) {
-                    Text(coordinator.phase)
-                        .font(.title3.weight(.semibold))
-                        .foregroundStyle(coordinator.isFinished && coordinator.failedCount == 0 ? .mint : .white)
-                        .multilineTextAlignment(.center)
-
-                    if !coordinator.currentItem.isEmpty {
-                        VStack(spacing: 5) {
-                            Text(coordinator.currentItem)
-                                .font(.subheadline)
-                                .foregroundStyle(.white.opacity(0.82))
-                            if !coordinator.currentResource.isEmpty {
-                                Text(coordinator.currentResource)
-                                    .font(.caption2.monospaced())
-                                    .foregroundStyle(.white.opacity(0.43))
-                                    .lineLimit(1)
-                                    .truncationMode(.middle)
-                            }
-                        }
-                    } else if !coordinator.isFinished {
-                        Text("队列就绪后将按时间顺序上传照片与视频")
-                            .font(.subheadline)
-                            .foregroundStyle(.white.opacity(0.52))
-                            .multilineTextAlignment(.center)
-                    }
-
-                    if coordinator.phase == "正在从 iCloud 拉取原图" {
-                        ProgressView(value: coordinator.currentResourceProgress)
-                            .tint(.mint)
-                            .padding(.top, 3)
-                        Text("iCloud 原图读取 \(Int(coordinator.currentResourceProgress * 100))%")
-                            .font(.caption.monospacedDigit())
-                            .foregroundStyle(.white.opacity(0.45))
-                    } else if !coordinator.isFinished {
-                        ProgressView()
-                            .tint(.mint)
-                            .padding(.top, 3)
-                    }
-                }
-                .frame(maxWidth: .infinity)
-                .padding(.horizontal, 26)
-
-                Spacer(minLength: 30)
-
-                HStack(spacing: 0) {
-                    progressMetric(title: "已发送", value: ByteCountFormatter.string(fromByteCount: coordinator.bytesSent, countStyle: .file), symbol: "arrow.up")
-                    metricDivider
-                    progressMetric(title: "实时速度", value: ByteCountFormatter.string(fromByteCount: coordinator.speedBytesPerSecond, countStyle: .file) + "/秒", symbol: "speedometer")
-                    metricDivider
-                    progressMetric(title: "失败", value: "\(coordinator.failedCount)", symbol: "exclamationmark.circle")
-                }
-                .padding(.vertical, 16)
-                .background(.white.opacity(0.045), in: RoundedRectangle(cornerRadius: 18))
-
-                if let errorMessage = coordinator.errorMessage {
-                    Text(errorMessage)
-                        .font(.caption)
-                        .foregroundStyle(.red.opacity(0.9))
-                        .multilineTextAlignment(.center)
-                        .padding(.top, 12)
-                }
-
-                Text("备份期间请保持此页面打开")
-                    .font(.caption2)
-                    .foregroundStyle(.white.opacity(0.35))
-                    .padding(.top, 18)
-                    .padding(.bottom, 20)
+        Group {
+            if showingPowerSavingDisplay {
+                powerSavingDisplay
+            } else {
+                uploadDetails
             }
-            .padding(.horizontal, 20)
         }
-        .preferredColorScheme(.dark)
         .interactiveDismissDisabled(!coordinator.isFinished)
-        .onAppear { UIApplication.shared.isIdleTimerDisabled = true }
+        .onAppear { UIApplication.shared.isIdleTimerDisabled = !coordinator.isPaused && !coordinator.isFinished }
+        .onChange(of: coordinator.isPaused) { _, isPaused in
+            UIApplication.shared.isIdleTimerDisabled = !isPaused && !coordinator.isFinished
+        }
+        .onChange(of: coordinator.isFinished) { _, isFinished in
+            if isFinished { UIApplication.shared.isIdleTimerDisabled = false }
+        }
         .onDisappear { UIApplication.shared.isIdleTimerDisabled = false }
     }
 
-    private var metricDivider: some View {
-        Rectangle().fill(.white.opacity(0.10)).frame(width: 1, height: 34)
+    private var uploadDetails: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 16) {
+                    HStack(spacing: 13) {
+                        Image(systemName: coordinator.isFinished ? "checkmark.circle.fill" : "arrow.up.circle.fill")
+                            .font(.system(size: 30))
+                            .foregroundStyle(coordinator.isFinished && coordinator.failedCount == 0 ? .green : .blue)
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text(coordinator.phase).font(.headline)
+                            Text("\(coordinator.destinationName) · \(coordinator.destinationAddress)")
+                                .font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                        }
+                        Spacer()
+                        if !coordinator.isFinished { ProgressView() }
+                    }
+                    .padding(16)
+                    .background(Color(uiColor: .secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 18))
+
+                    VStack(alignment: .leading, spacing: 12) {
+                        HStack(alignment: .firstTextBaseline) {
+                            Text("备份进度").font(.title3.bold())
+                            Spacer()
+                            Text("\(progressPercent)%").font(.title2.bold().monospacedDigit()).foregroundStyle(.blue)
+                        }
+                        ProgressView(value: coordinator.overallProgress)
+                            .tint(.blue).scaleEffect(x: 1, y: 1.7, anchor: .center).padding(.vertical, 5)
+                        HStack {
+                            Label("已处理 \(processedCount) 项", systemImage: "checkmark.circle")
+                            Spacer()
+                            Text("共 \(coordinator.totalCount) 项")
+                        }
+                        .font(.caption).foregroundStyle(.secondary)
+                    }
+                    .padding(18)
+                    .background(Color(uiColor: .secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 18))
+
+                    VStack(alignment: .leading, spacing: 13) {
+                        Label("当前项目", systemImage: "photo.on.rectangle.angled")
+                            .font(.subheadline.weight(.semibold)).foregroundStyle(.secondary)
+                        HStack(spacing: 12) {
+                            Image(systemName: coordinator.currentItem.contains("视频") ? "video.fill" : "photo.fill")
+                                .font(.title3).foregroundStyle(.blue)
+                                .frame(width: 44, height: 44)
+                                .background(.blue.opacity(0.1), in: RoundedRectangle(cornerRadius: 13))
+                            VStack(alignment: .leading, spacing: 4) {
+                                Text(coordinator.currentItem.isEmpty ? (coordinator.isFinished ? "本次备份已结束" : "正在准备照片与视频…") : coordinator.currentItem)
+                                    .font(.subheadline.weight(.medium)).lineLimit(2)
+                                if !coordinator.currentResource.isEmpty {
+                                    Text(coordinator.currentResource).font(.caption2.monospaced()).foregroundStyle(.secondary)
+                                        .lineLimit(1).truncationMode(.middle)
+                                }
+                            }
+                            Spacer(minLength: 0)
+                        }
+                        if coordinator.phase == "正在从 iCloud 拉取原图" {
+                            ProgressView(value: coordinator.currentResourceProgress).tint(.orange)
+                            HStack {
+                                Text("正在从 iCloud 获取原图")
+                                Spacer()
+                                Text("\(Int(coordinator.currentResourceProgress * 100))%").monospacedDigit()
+                            }
+                            .font(.caption).foregroundStyle(.secondary)
+                        } else if coordinator.phase == "正在上传至远程电脑" {
+                            ProgressView().tint(.blue)
+                            Text("正在将资源传输到远程电脑").font(.caption).foregroundStyle(.secondary)
+                        } else if coordinator.isPaused {
+                            Label("已暂停；继续后会从当前文件接着传", systemImage: "pause.circle")
+                                .font(.caption).foregroundStyle(.orange)
+                        }
+                    }
+                    .padding(18)
+                    .background(Color(uiColor: .secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 18))
+
+                    HStack(spacing: 10) {
+                        detailMetric(title: "已上传", value: ByteCountFormatter.string(fromByteCount: coordinator.bytesSent, countStyle: .file), symbol: "arrow.up.circle.fill", tint: .blue)
+                        detailMetric(title: "上传速度", value: ByteCountFormatter.string(fromByteCount: coordinator.speedBytesPerSecond, countStyle: .file) + "/秒", symbol: "speedometer", tint: .purple)
+                        detailMetric(title: "待处理", value: "\(remainingCount)", symbol: "clock.fill", tint: .orange)
+                    }
+
+                    if coordinator.failedCount > 0 {
+                        Label("有 \(coordinator.failedCount) 项上传失败，可稍后重试", systemImage: "exclamationmark.triangle.fill")
+                            .font(.footnote).foregroundStyle(.orange).frame(maxWidth: .infinity, alignment: .leading)
+                            .padding(14).background(.orange.opacity(0.1), in: RoundedRectangle(cornerRadius: 14))
+                    }
+                    if let errorMessage = coordinator.errorMessage {
+                        Text(errorMessage).font(.footnote).foregroundStyle(.red)
+                    }
+                }
+                .padding(18).padding(.bottom, 12)
+            }
+            .background(Color(uiColor: .systemGroupedBackground))
+            .navigationTitle("照片备份")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .topBarLeading) {
+                    Button { withAnimation(.easeInOut(duration: 0.2)) { showingPowerSavingDisplay = true } } label: {
+                        Label("省电显示", systemImage: "moon.zzz")
+                    }
+                    .disabled(coordinator.isFinished)
+                }
+                ToolbarItem(placement: .topBarTrailing) {
+                    if coordinator.isRunning {
+                        Button {
+                            Task {
+                                if coordinator.isPaused { await coordinator.resumeSync() }
+                                else { await coordinator.pauseSync() }
+                            }
+                        } label: {
+                            Label(coordinator.isPaused ? "继续" : "暂停", systemImage: coordinator.isPaused ? "play.fill" : "pause.fill")
+                        }
+                    } else if coordinator.isFinished {
+                        Button("完成", action: onClose)
+                    }
+                }
+            }
+        }
     }
 
-    private func progressMetric(title: String, value: String, symbol: String) -> some View {
-        VStack(spacing: 7) {
-            Image(systemName: symbol).font(.caption).foregroundStyle(.mint.opacity(0.85))
-            Text(value).font(.footnote.weight(.semibold).monospacedDigit()).foregroundStyle(.white)
-                .lineLimit(1).minimumScaleFactor(0.75)
-            Text(title).font(.caption2).foregroundStyle(.white.opacity(0.42))
+    private var powerSavingDisplay: some View {
+        VStack(spacing: 0) {
+            HStack {
+                Button { withAnimation(.easeInOut(duration: 0.2)) { showingPowerSavingDisplay = false } } label: {
+                    Label("上传详情", systemImage: "chevron.left")
+                        .font(.subheadline.weight(.medium)).foregroundStyle(.white.opacity(0.75))
+                }
+                Spacer()
+                if coordinator.isRunning {
+                    Button {
+                        Task {
+                            if coordinator.isPaused { await coordinator.resumeSync() }
+                            else { await coordinator.pauseSync() }
+                        }
+                    } label: {
+                        Label(coordinator.isPaused ? "继续" : "暂停", systemImage: coordinator.isPaused ? "play.fill" : "pause.fill")
+                            .font(.subheadline.weight(.medium)).foregroundStyle(.mint)
+                    }
+                } else if coordinator.isFinished {
+                    Button("完成", action: onClose).foregroundStyle(.mint)
+                }
+            }
+            .padding(.horizontal, 22).padding(.top, 18)
+            Spacer()
+            Image(systemName: coordinator.isFinished ? "checkmark.circle.fill" : "arrow.up.circle")
+                .font(.system(size: 44, weight: .light)).foregroundStyle(.mint.opacity(0.9))
+            Text(coordinator.phase).font(.title3.weight(.medium)).foregroundStyle(.white).padding(.top, 14)
+            Text("\(processedCount) / \(coordinator.totalCount) 项 · \(progressPercent)%")
+                .font(.subheadline.monospacedDigit()).foregroundStyle(.white.opacity(0.65)).padding(.top, 8)
+            ProgressView(value: coordinator.overallProgress).tint(.mint).padding(.horizontal, 54).padding(.top, 22)
+            Text("已上传 \(ByteCountFormatter.string(fromByteCount: coordinator.bytesSent, countStyle: .file))")
+                .font(.caption.monospacedDigit()).foregroundStyle(.white.opacity(0.48)).padding(.top, 18)
+            Spacer()
+            Text("OLED 省电显示 · 轻触「上传详情」返回")
+                .font(.caption2).foregroundStyle(.white.opacity(0.3)).padding(.bottom, 30)
         }
-        .frame(maxWidth: .infinity)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(Color.black.ignoresSafeArea())
+        .preferredColorScheme(.dark)
+    }
+
+    private func detailMetric(title: String, value: String, symbol: String, tint: Color) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Image(systemName: symbol).font(.subheadline).foregroundStyle(tint)
+            Text(value).font(.footnote.weight(.semibold).monospacedDigit()).lineLimit(1).minimumScaleFactor(0.75)
+            Text(title).font(.caption2).foregroundStyle(.secondary)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(14)
+        .background(Color(uiColor: .secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 16))
     }
 }
 
