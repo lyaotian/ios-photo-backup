@@ -1,0 +1,361 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f6f8fc">
+  <meta name="description" content="iOS Photo Backup：通过 SFTP 将 iPhone 照片和视频备份到自己掌控的服务器，并校验远程副本。">
+  <title>iOS Photo Backup — 把回忆备份到自己的服务器</title>
+  <link rel="icon" type="image/png" href="images/app-icon.png">
+  <style>
+    :root {
+      color-scheme: light;
+      --ink: #17243b;
+      --muted: #64728a;
+      --blue: #5277ef;
+      --blue-dark: #385ed7;
+      --teal: #24aa9a;
+      --line: #e5eaf2;
+      --paper: #f6f8fc;
+      --white: #fff;
+      --radius: 22px;
+      --shadow: 0 18px 50px rgba(34, 57, 98, .08);
+    }
+
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; scroll-padding-top: 92px; }
+    body {
+      margin: 0;
+      background: var(--paper);
+      color: var(--ink);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+      font-size: 16px;
+      line-height: 1.7;
+      -webkit-font-smoothing: antialiased;
+    }
+    a { color: inherit; text-decoration: none; }
+    a:focus-visible { outline: 3px solid #82a2ff; outline-offset: 4px; border-radius: 6px; }
+    .wrap { width: min(1120px, calc(100% - 48px)); margin-inline: auto; }
+    .site-header {
+      position: sticky;
+      z-index: 10;
+      top: 0;
+      border-bottom: 1px solid rgba(222, 229, 239, .78);
+      background: rgba(246, 248, 252, .88);
+      backdrop-filter: blur(16px);
+    }
+    .nav { min-height: 76px; display: flex; align-items: center; justify-content: space-between; gap: 24px; }
+    .brand { display: inline-flex; align-items: center; gap: 12px; font-size: 15px; font-weight: 750; letter-spacing: -.3px; }
+    .brand img { width: 38px; height: 38px; border-radius: 11px; box-shadow: 0 5px 14px rgba(40, 78, 159, .16); }
+    .nav-links { display: flex; align-items: center; gap: 32px; color: var(--muted); font-size: 14px; font-weight: 600; }
+    .nav-links a:hover { color: var(--blue-dark); }
+    .nav-cta, .button {
+      display: inline-flex;
+      min-height: 46px;
+      align-items: center;
+      justify-content: center;
+      gap: 9px;
+      padding: 0 19px;
+      border: 1px solid transparent;
+      border-radius: 12px;
+      background: var(--blue);
+      color: var(--white);
+      font-size: 14px;
+      font-weight: 700;
+      transition: background .2s ease, transform .2s ease, box-shadow .2s ease;
+    }
+    .nav-cta:hover, .button:hover { background: var(--blue-dark); box-shadow: 0 8px 20px rgba(82, 119, 239, .22); transform: translateY(-1px); }
+    .button.secondary { border-color: var(--line); background: var(--white); color: var(--ink); }
+    .button.secondary:hover { border-color: #c9d4e6; background: #fbfcff; box-shadow: none; }
+    .button svg { width: 17px; height: 17px; }
+
+    .hero { padding: 58px 0 76px; }
+    .hero-card {
+      display: grid;
+      min-height: 432px;
+      grid-template-columns: .92fr 1.08fr;
+      overflow: hidden;
+      border: 1px solid #e8edf5;
+      border-radius: 30px;
+      background: var(--white);
+      box-shadow: var(--shadow);
+    }
+    .hero-copy { align-self: center; padding: 54px 0 54px 56px; }
+    .eyebrow {
+      display: inline-flex;
+      align-items: center;
+      gap: 9px;
+      color: #536780;
+      font-size: 12px;
+      font-weight: 750;
+      letter-spacing: .12em;
+      text-transform: uppercase;
+    }
+    .eyebrow::before { width: 8px; height: 8px; border-radius: 50%; background: var(--teal); content: ""; box-shadow: 0 0 0 4px #e2f6f2; }
+    h1 { max-width: 470px; margin: 19px 0 16px; font-size: clamp(36px, 4.1vw, 53px); line-height: 1.2; letter-spacing: -.055em; }
+    h1 span { color: var(--blue); }
+    .hero-lede { max-width: 450px; margin: 0; color: var(--muted); font-size: 16px; line-height: 1.85; }
+    .hero-actions { display: flex; flex-wrap: wrap; gap: 11px; margin-top: 27px; }
+    .hero-note { display: flex; align-items: center; gap: 8px; margin-top: 22px; color: #7a879a; font-size: 12px; }
+    .hero-note svg { flex: 0 0 auto; width: 15px; height: 15px; }
+    .hero-art { position: relative; min-height: 432px; overflow: hidden; background: #111d43; }
+    .hero-art img { position: absolute; width: 100%; height: 100%; object-fit: cover; object-position: right center; }
+
+    .trust-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; margin-top: 24px; }
+    .trust-item { display: flex; align-items: center; gap: 13px; padding: 17px 20px; border: 1px solid var(--line); border-radius: 16px; background: rgba(255, 255, 255, .72); }
+    .trust-icon { display: grid; width: 39px; height: 39px; flex: 0 0 auto; place-items: center; border-radius: 12px; background: #eef2ff; color: var(--blue); }
+    .trust-icon svg { width: 19px; height: 19px; }
+    .trust-item strong { display: block; font-size: 13px; line-height: 1.4; }
+    .trust-item span { display: block; margin-top: 3px; color: var(--muted); font-size: 11px; }
+
+    section.content-section { padding: 80px 0; }
+    .section-heading { max-width: 620px; margin: 0 auto 38px; text-align: center; }
+    .section-kicker { color: var(--blue); font-size: 12px; font-weight: 800; letter-spacing: .14em; }
+    h2 { margin: 9px 0 12px; font-size: clamp(28px, 3.2vw, 38px); line-height: 1.3; letter-spacing: -.045em; }
+    .section-heading p { margin: 0; color: var(--muted); font-size: 15px; }
+    .feature-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; }
+    .feature-card { min-height: 220px; padding: 27px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--white); }
+    .feature-icon { display: grid; width: 46px; height: 46px; place-items: center; border-radius: 14px; background: #edf2ff; color: var(--blue); }
+    .feature-card:nth-child(2) .feature-icon { background: #e8f7f4; color: #219b8a; }
+    .feature-card:nth-child(3) .feature-icon { background: #f0ebff; color: #7657d8; }
+    .feature-icon svg { width: 22px; height: 22px; }
+    h3 { margin: 18px 0 7px; font-size: 17px; line-height: 1.4; letter-spacing: -.02em; }
+    .feature-card p { margin: 0; color: var(--muted); font-size: 13px; line-height: 1.8; }
+
+    .workflow { background: #eef3fb; }
+    .steps { display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; }
+    .step { position: relative; padding: 26px 26px 25px; border: 1px solid #e1e8f2; border-radius: var(--radius); background: rgba(255,255,255,.82); }
+    .step-number { color: #96a9cf; font-size: 12px; font-weight: 800; letter-spacing: .1em; }
+    .step h3 { margin-top: 12px; }
+    .step p { margin: 0; color: var(--muted); font-size: 13px; line-height: 1.8; }
+    .step-tag { display: inline-block; margin-top: 17px; padding: 4px 9px; border-radius: 7px; background: #edf2ff; color: #4a68c2; font-size: 11px; font-weight: 700; }
+
+    .privacy-layout { display: grid; grid-template-columns: 1fr 1fr; gap: 22px; align-items: stretch; }
+    .privacy-card { padding: 30px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--white); }
+    .privacy-card h3 { margin: 0 0 12px; font-size: 19px; }
+    .privacy-card p { margin: 0; color: var(--muted); font-size: 14px; line-height: 1.85; }
+    .privacy-list { display: grid; gap: 14px; margin: 21px 0 0; padding: 0; list-style: none; }
+    .privacy-list li { display: flex; gap: 10px; align-items: flex-start; color: #526179; font-size: 13px; }
+    .privacy-list svg { width: 17px; height: 17px; flex: 0 0 auto; margin-top: 3px; color: var(--teal); }
+    .caution { padding: 25px 27px; border: 1px solid #f1d89b; border-radius: var(--radius); background: #fff8e9; }
+    .caution-title { display: flex; align-items: center; gap: 10px; color: #735312; font-size: 15px; font-weight: 800; }
+    .caution-title svg { width: 20px; height: 20px; flex: 0 0 auto; }
+    .caution p { margin: 12px 0 0; color: #745f37; font-size: 13px; line-height: 1.85; }
+    .caution a { color: #72510c; text-decoration: underline; text-underline-offset: 3px; }
+    .caution a:hover { color: #3e2b00; }
+
+    .start-card {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 32px;
+      padding: 42px 48px;
+      border-radius: 28px;
+      background: linear-gradient(120deg, #172b50, #1d3765);
+      color: var(--white);
+    }
+    .start-card h2 { margin: 0 0 9px; font-size: 28px; }
+    .start-card p { max-width: 600px; margin: 0; color: #c1cde0; font-size: 14px; }
+    .start-card .button { flex: 0 0 auto; background: #fff; color: #284b9b; }
+    .start-card .button:hover { background: #edf2ff; }
+    .site-footer { padding: 25px 0 35px; color: #7a879a; font-size: 12px; }
+    .footer-inner { display: flex; justify-content: space-between; gap: 20px; align-items: center; }
+    .footer-inner a { color: #536780; text-decoration: underline; text-underline-offset: 3px; }
+    .footer-inner a:hover { color: var(--blue-dark); }
+
+    @media (max-width: 800px) {
+      .hero-card { grid-template-columns: 1fr; }
+      .hero-copy { padding: 42px 38px 28px; }
+      .hero-art { min-height: 320px; }
+      .hero-art img { object-position: right center; }
+      .trust-row { gap: 10px; }
+      .trust-item { padding: 14px; }
+      .feature-grid, .steps { gap: 12px; }
+      .feature-card, .step { padding: 22px; }
+      .start-card { padding: 34px; }
+    }
+    @media (max-width: 620px) {
+      .wrap { width: min(100% - 32px, 520px); }
+      .nav { min-height: 66px; }
+      .brand { font-size: 13px; }
+      .brand img { width: 34px; height: 34px; }
+      .nav-links { gap: 16px; font-size: 12px; }
+      .nav-links a:first-child { display: none; }
+      .nav-cta { min-height: 39px; padding: 0 12px; font-size: 12px; }
+      .hero { padding: 28px 0 48px; }
+      .hero-card { border-radius: 22px; }
+      .hero-copy { padding: 34px 25px 24px; }
+      h1 { font-size: clamp(34px, 10vw, 44px); }
+      .hero-lede { font-size: 14px; }
+      .hero-art { min-height: 245px; }
+      .trust-row { grid-template-columns: 1fr; gap: 9px; margin-top: 14px; }
+      .trust-item { padding: 12px 15px; }
+      section.content-section { padding: 58px 0; }
+      .section-heading { margin-bottom: 27px; }
+      .section-heading p { font-size: 14px; }
+      .feature-grid, .steps, .privacy-layout { grid-template-columns: 1fr; }
+      .feature-card { min-height: auto; }
+      .feature-card h3 { margin-top: 14px; }
+      .start-card { align-items: flex-start; flex-direction: column; gap: 22px; padding: 29px 25px; border-radius: 22px; }
+      .start-card h2 { font-size: 24px; }
+      .footer-inner { align-items: flex-start; flex-direction: column; gap: 7px; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; }
+    }
+  </style>
+</head>
+<body>
+  <header class="site-header">
+    <nav class="nav wrap" aria-label="主导航">
+      <a class="brand" href="#" aria-label="iOS Photo Backup 首页">
+        <img src="images/app-icon.png" alt="">
+        <span>iOS Photo Backup</span>
+      </a>
+      <div class="nav-links">
+        <a href="#features">产品特点</a>
+        <a href="#privacy">安全与隐私</a>
+        <a class="nav-cta" href="#start">开始了解 <span aria-hidden="true">→</span></a>
+      </div>
+    </nav>
+  </header>
+
+  <main>
+    <section class="hero wrap" aria-labelledby="hero-title">
+      <div class="hero-card">
+        <div class="hero-copy">
+          <div class="eyebrow">YOUR PHOTOS, YOURS</div>
+          <h1 id="hero-title">把珍贵回忆<br><span>备份到自己的服务器</span></h1>
+          <p class="hero-lede">将 iPhone 照片与视频传到你掌控的远程存储。按日期归档、逐项追踪，让每一份回忆都有一份可核对的副本。</p>
+          <div class="hero-actions">
+            <a class="button" href="#features">了解产品 <span aria-hidden="true">↓</span></a>
+            <a class="button secondary" href="https://github.com/lyaotian/ios-photo-backup">查看项目 <span aria-hidden="true">↗</span></a>
+          </div>
+          <div class="hero-note">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M12 11v5m0-8h.01"></path></svg>
+            仍在开发中 · 暂无 App Store 安装包，需使用 Xcode 构建
+          </div>
+        </div>
+        <div class="hero-art">
+          <img src="images/hero.svg" alt="示意图：iPhone 相册通过 SFTP 备份到自己的服务器">
+        </div>
+      </div>
+      <div class="trust-row" aria-label="主要能力">
+        <div class="trust-item">
+          <div class="trust-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M4 5h16v14H4zM8 9h8m-8 4h5"></path><path d="M8 3v4m8-4v4"></path></svg></div>
+          <div><strong>按年月有序归档</strong><span>照片和视频自动整理到日期目录</span></div>
+        </div>
+        <div class="trust-item">
+          <div class="trust-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M7 17.5A4.5 4.5 0 0 1 7.5 8.6 5.5 5.5 0 0 1 18 10a3.8 3.8 0 0 1-.5 7.5H7Z"></path><path d="M12 12v7m-3-3 3 3 3-3"></path></svg></div>
+          <div><strong>直传自己掌控的存储</strong><span>通过 SFTP 连接电脑或服务器</span></div>
+        </div>
+        <div class="trust-item">
+          <div class="trust-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="m16 16 4 4m-12-9 2 2 4-4"></path></svg></div>
+          <div><strong>校验远程副本</strong><span>比较资源大小并计算 SHA-256</span></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="content-section wrap" id="features" aria-labelledby="features-title">
+      <div class="section-heading">
+        <div class="section-kicker">BUILT FOR YOUR LIBRARY</div>
+        <h2 id="features-title">备份过程，清楚又可检查</h2>
+        <p>从图库扫描到远程校验，知道备份去了哪里，也知道每台服务器分别备份了什么。</p>
+      </div>
+      <div class="feature-grid">
+        <article class="feature-card">
+          <div class="feature-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M4 5h16v14H4z"></path><path d="M4 15h4l2-3 3 4 2-2h5"></path><circle cx="9" cy="9" r="1"></circle></svg></div>
+          <h3>图库状态一目了然</h3>
+          <p>扫描照片图库，查看总量和所选服务器的待备份项目。不同服务器分别记录进度，轻松管理多份副本。</p>
+        </article>
+        <article class="feature-card">
+          <div class="feature-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M5 19V5m0 14h14"></path><path d="m8 15 3-4 3 2 4-6"></path><circle cx="18" cy="7" r="1"></circle></svg></div>
+          <h3>流式上传与有序归档</h3>
+          <p>分块读取照片和视频资源，按拍摄日期归入年月目录。上传先写入临时文件，完成后再改为正式文件名。</p>
+        </article>
+        <article class="feature-card">
+          <div class="feature-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M12 3 5 6v5c0 4.5 3 8 7 10 4-2 7-5.5 7-10V6l-7-3Z"></path><path d="m9 12 2 2 4-4"></path></svg></div>
+          <h3>远程文件可核对</h3>
+          <p>支持重新检查资源大小并计算本地与远程文件的 SHA-256，帮助发现缺失或不一致的备份。</p>
+        </article>
+      </div>
+    </section>
+
+    <section class="content-section workflow" aria-labelledby="workflow-title">
+      <div class="wrap">
+        <div class="section-heading">
+          <div class="section-kicker">THREE SIMPLE STEPS</div>
+          <h2 id="workflow-title">从 iPhone 到你的存储</h2>
+          <p>由你选择目标服务器，按需启动备份并检查远程文件。</p>
+        </div>
+        <div class="steps">
+          <article class="step">
+            <div class="step-number">STEP 01</div>
+            <h3>连接 SFTP 服务器</h3>
+            <p>在设置中填写服务器地址、账号和目标目录，先测试连接再开始备份。</p>
+            <span class="step-tag">支持用户名和密码</span>
+          </article>
+          <article class="step">
+            <div class="step-number">STEP 02</div>
+            <h3>选择服务器并备份</h3>
+            <p>授予完整图库访问权限后，查看待备份项目并启动前台上传；备份可暂停或继续。</p>
+            <span class="step-tag">前台运行 · 分块传输</span>
+          </article>
+          <article class="step">
+            <div class="step-number">STEP 03</div>
+            <h3>校验后再考虑清理</h3>
+            <p>核对远程文件完整性。确认副本可用后，才考虑通过系统确认流程清理本地项目。</p>
+            <span class="step-tag">删除前请确认备份</span>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <section class="content-section wrap" id="privacy" aria-labelledby="privacy-title">
+      <div class="section-heading">
+        <div class="section-kicker">YOUR DATA, YOUR CHOICE</div>
+        <h2 id="privacy-title">了解数据去向，再开始备份</h2>
+        <p>照片会传到你配置的服务器。请先了解当前实现的边界与风险。</p>
+      </div>
+      <div class="privacy-layout">
+        <div class="privacy-card">
+          <h3>数据由你选择目的地</h3>
+          <p>照片和视频经 SFTP 传输到你配置的电脑或服务器。目标设备、存储介质及其可用性由你管理。</p>
+          <ul class="privacy-list">
+            <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m5 12 4 4L19 6"></path></svg><span>密码保存在 iOS 钥匙串中，不写入应用配置记录。</span></li>
+            <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m5 12 4 4L19 6"></path></svg><span>清理操作经过系统删除确认，并提示 iCloud 照片同步影响。</span></li>
+            <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m5 12 4 4L19 6"></path></svg><span>目前只支持 SFTP、密码认证和前台备份。</span></li>
+          </ul>
+        </div>
+        <aside class="caution" aria-label="安全提醒">
+          <div class="caution-title">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M12 3 2.8 20h18.4L12 3Z"></path><path d="M12 9v5m0 3h.01"></path></svg>
+            当前版本的重要安全限制
+          </div>
+          <p>虽然 SFTP 连接经过 SSH 加密，当前实现<strong>尚未验证或固定服务器主机密钥</strong>，因此无法可靠确认服务器身份，存在中间人攻击风险。请仅连接可信网络和服务器；不要将当前实现视为适合不可信网络的安全部署。<a href="https://github.com/lyaotian/ios-photo-backup#安全与隐私">阅读完整安全说明</a></p>
+        </aside>
+      </div>
+    </section>
+
+    <section class="wrap" id="start" aria-labelledby="start-title">
+      <div class="start-card">
+        <div>
+          <h2 id="start-title">想亲自试试？</h2>
+          <p>项目仍在开发中，暂未提供 App Store 安装包。可在 GitHub 查看源码、当前限制以及使用 Xcode 构建的说明。</p>
+        </div>
+        <a class="button" href="https://github.com/lyaotian/ios-photo-backup">
+          查看源码与构建说明
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M7 17 17 7M8 7h9v9"></path></svg>
+        </a>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="footer-inner wrap">
+      <span>© iOS Photo Backup · 一个仍在开发中的开源项目</span>
+      <a href="https://github.com/lyaotian/ios-photo-backup">GitHub 项目主页</a>
+    </div>
+  </footer>
+</body>
+</html>
