@@ -10,18 +10,22 @@ struct ContentView: View {
     @Environment(\.scenePhase) private var scenePhase
     @StateObject private var backupCoordinator = BackupCoordinator()
     @StateObject private var photoLibraryObserver = PhotoLibraryChangeObserver()
-    @Query private var serverBackupStates: [ServerBackupState]
-    @Query(sort: \BackupRecord.creationDate) private var records: [BackupRecord]
     @Query(sort: \ServerConfiguration.name) private var servers: [ServerConfiguration]
     @AppStorage("selectedBackupServerID") private var selectedServerID = ""
     @AppStorage("backupICloudFiles") private var backupICloudFiles = false
+    @State private var isPreparingLaunch = true
     @State private var selection = 0
     @State private var authorization = PHPhotoLibrary.authorizationStatus(for: .readWrite)
-    @State private var assetCount = 0
-    @State private var videoCount = 0
+    @State private var dashboardSummary = BackupDashboardSummary.empty
+    @State private var isLoadingDashboard = true
+    @State private var dashboardRequestID = UUID()
+    @State private var didLogInitialDashboardSummary = false
+    @State private var didLogInitialLibraryScan = false
     @State private var isScanning = false
     @State private var scanAfterDatabaseActivity = false
     @State private var showingDeleteConfirmation = false
+    @State private var cleanupIdentifiersToDelete: [String] = []
+    @State private var cleanupRefreshToken = 0
     @State private var showingDestinationPicker = false
     @State private var showingPowerSavingDisplay = false
     @State private var startsBackupAfterChoosing = false
@@ -42,34 +46,12 @@ struct ContentView: View {
             basePath: server.basePath
         )
     }
-    private var backedUpIdentifiers: Set<String> {
-        guard let server = selectedServer, let fingerprint = currentDestinationFingerprint else { return [] }
-        return Set(serverBackupStates.filter {
-            $0.serverIdentifier == server.credentialIdentifier
-                && $0.isBackedUp
-                && $0.destinationFingerprint == fingerprint
-        }.map(\.assetIdentifier))
-    }
-    private var completedRecords: [BackupRecord] {
-        records.filter { $0.status != .deletedLocally && backedUpIdentifiers.contains($0.localIdentifier) }
-    }
-    private var pendingRecords: [BackupRecord] {
-        BackupPlanning.pendingRecords(records, backedUpIdentifiers: backedUpIdentifiers)
-    }
-    private var completedBytes: Int64 {
-        guard let server = selectedServer, let fingerprint = currentDestinationFingerprint else { return 0 }
-        let identifiers = Set(completedRecords.map(\.localIdentifier))
-        return serverBackupStates.filter {
-            $0.serverIdentifier == server.credentialIdentifier
-                && $0.isBackedUp
-                && $0.destinationFingerprint == fingerprint
-                && identifiers.contains($0.assetIdentifier)
-        }.reduce(Int64(0)) { $0 + $1.totalBytes }
-    }
-    private var pendingCount: Int { pendingRecords.count }
     private var backupButtonHint: String {
         if backupCoordinator.isRunning { return "备份进度会显示在此页面，可随时暂停或继续。" }
-        if pendingCount == 0 { return assetCount == 0 ? "图库中没有可备份的照片或视频。" : "所有照片与视频均已备份。" }
+        if isLoadingDashboard { return "正在加载备份清单…" }
+        if dashboardSummary.pendingCount == 0 {
+            return dashboardSummary.assetCount == 0 ? "图库中没有可备份的照片或视频。" : "所有照片与视频均已备份。"
+        }
         return "开始前可以选择本次备份的远程电脑。"
     }
     private var hasFullAccess: Bool { authorization == .authorized }
@@ -78,33 +60,81 @@ struct ContentView: View {
     }
 
     var body: some View {
-        Group {
-            if hasFullAccess {
-                TabView(selection: $selection) {
-                    backupHome.tag(0).tabItem { Label("备份", systemImage: "arrow.up.circle") }
-                    cleanupPage.tag(1).tabItem { Label("清理", systemImage: "trash") }
-                    settingsPage.tag(2).tabItem { Label("设置", systemImage: "gearshape") }
-                }
+        ZStack {
+            if isPreparingLaunch {
+                LaunchSplashView()
+                    .transition(.opacity)
             } else {
-                permissionPage
+                Group {
+                    if hasFullAccess {
+                        TabView(selection: $selection) {
+                            backupHome.tag(0).tabItem { Label("备份", systemImage: "arrow.up.circle") }
+                            Group {
+                                if selection == 1 {
+                                    cleanupPage
+                                } else {
+                                    Color.clear
+                                }
+                            }
+                            .tag(1)
+                            .tabItem { Label("清理", systemImage: "trash") }
+                            settingsPage.tag(2).tabItem { Label("设置", systemImage: "gearshape") }
+                        }
+                    } else {
+                        permissionPage
+                    }
+                }
+                .transition(.opacity)
             }
         }
+        .animation(.easeInOut(duration: 0.35), value: isPreparingLaunch)
+        .onAppear {
+            LaunchDiagnostics.event("ContentView.OnAppear")
+        }
         .task {
+            let interval = LaunchDiagnostics.begin("ContentView.InitialTask")
+            defer { LaunchDiagnostics.end("ContentView.InitialTask", interval) }
+            LaunchDiagnostics.event("ContentView.InitialTask.Start")
+
             await refreshAuthorization()
             if selectedServerID.isEmpty, let firstServer = servers.first {
                 selectedServerID = firstServer.credentialIdentifier
             }
+            withAnimation(.easeInOut(duration: 0.35)) {
+                isPreparingLaunch = false
+            }
+            refreshDashboardSummary(reason: "startup")
             scanLibrary()
         }
         .onChange(of: scenePhase) { _, phase in
-            if phase == .active { Task { await refreshAuthorization(); scanLibrary() } }
+            if phase == .active {
+                Task {
+                    let interval = LaunchDiagnostics.begin("ContentView.ForegroundRefresh")
+                    defer { LaunchDiagnostics.end("ContentView.ForegroundRefresh", interval) }
+                    await refreshAuthorization()
+                    refreshDashboardSummary(reason: "foreground")
+                    scanLibrary()
+                }
+            }
+        }
+        .onChange(of: selectedServerID) { _, _ in
+            refreshDashboardSummary(reason: "selected-server-changed")
+        }
+        .onChange(of: currentDestinationFingerprint) { _, _ in
+            refreshDashboardSummary(reason: "destination-changed")
         }
         .onChange(of: backupCoordinator.isRunning) { _, isRunning in
             UIApplication.shared.isIdleTimerDisabled = isRunning && !backupCoordinator.isPaused
-            if !isRunning { runDeferredLibraryScanIfNeeded() }
+            if !isRunning {
+                runDeferredLibraryScanIfNeeded()
+                refreshDashboardSummary(reason: "backup-finished")
+            }
         }
         .onChange(of: isReconciling) { _, isReconciling in
-            if !isReconciling { runDeferredLibraryScanIfNeeded() }
+            if !isReconciling {
+                runDeferredLibraryScanIfNeeded()
+                refreshDashboardSummary(reason: "reconciliation-finished")
+            }
         }
         .onChange(of: backupCoordinator.isPaused) { _, isPaused in
             UIApplication.shared.isIdleTimerDisabled = backupCoordinator.isRunning && !isPaused
@@ -136,7 +166,7 @@ struct ContentView: View {
             }
             Button("稍后", role: .cancel) { autoReconcileServerID = nil }
         } message: {
-            Text("完整校验最多会读取 \(assetCount) 项原件并检查远程文件。\(backupICloudFiles ? "已允许从 iCloud 下载原件，可能消耗较多蜂窝流量。" : "仅校验已在本机可读取的原件。")")
+            Text("完整校验最多会读取 \(dashboardSummary.assetCount) 项原件并检查远程文件。\(backupICloudFiles ? "已允许从 iCloud 下载原件，可能消耗较多蜂窝流量。" : "仅校验已在本机可读取的原件。")")
         }
         .sheet(isPresented: $showingDestinationPicker) {
             destinationPicker
@@ -178,29 +208,63 @@ struct ContentView: View {
                         }
                         HStack(spacing: 10) {
                             NavigationLink {
-                                GalleryPreviewView(backedUpIdentifiers: backedUpIdentifiers)
+                                GalleryPreviewView(
+                                    serverIdentifier: selectedServer?.credentialIdentifier,
+                                    destinationFingerprint: currentDestinationFingerprint
+                                )
                             } label: {
-                                BackupStatCard(title: "照片与视频", value: "\(assetCount)", detail: "浏览图库", symbol: "photo.stack", tint: .blue)
+                                BackupStatCard(
+                                    title: "照片与视频",
+                                    value: isLoadingDashboard ? "…" : "\(dashboardSummary.assetCount)",
+                                    detail: "浏览图库",
+                                    symbol: "photo.stack",
+                                    tint: .blue
+                                )
                             }
                             .buttonStyle(.plain)
-                            BackupStatCard(title: "待备份", value: "\(pendingCount)", detail: "项待处理", symbol: "arrow.up.circle", tint: .orange)
+                            BackupStatCard(
+                                title: "待备份",
+                                value: isLoadingDashboard ? "…" : "\(dashboardSummary.pendingCount)",
+                                detail: "项待处理",
+                                symbol: "arrow.up.circle",
+                                tint: .orange
+                            )
                         }
                         HStack(spacing: 10) {
-                            BackupStatCard(title: "其中视频", value: "\(videoCount)", detail: "段视频", symbol: "video", tint: .purple)
-                            BackupStatCard(title: "已备份", value: "\(completedRecords.count)", detail: "项已保存到所选电脑", symbol: "checkmark.icloud", tint: .green)
+                            BackupStatCard(
+                                title: "其中视频",
+                                value: isLoadingDashboard ? "…" : "\(dashboardSummary.videoCount)",
+                                detail: "段视频",
+                                symbol: "video",
+                                tint: .purple
+                            )
+                            BackupStatCard(
+                                title: "已备份",
+                                value: isLoadingDashboard ? "…" : "\(dashboardSummary.completedCount)",
+                                detail: "项已保存到所选电脑",
+                                symbol: "checkmark.icloud",
+                                tint: .green
+                            )
                         }
                     }
 
                     VStack(spacing: 10) {
                         Button { beginBackupSelection() } label: {
-                            Label(backupCoordinator.isRunning ? "正在备份" : pendingCount == 0 ? "暂无待备份文件" : "开始备份", systemImage: "arrow.up.to.line")
+                            Label(
+                                backupCoordinator.isRunning
+                                    ? "正在备份"
+                                    : isLoadingDashboard || dashboardSummary.pendingCount == 0
+                                        ? "暂无待备份文件"
+                                        : "开始备份",
+                                systemImage: "arrow.up.to.line"
+                            )
                                 .font(.headline)
                                 .frame(maxWidth: .infinity)
                                 .padding(.vertical, 15)
                         }
                         .buttonStyle(.borderedProminent)
-                        .tint(pendingCount == 0 || backupCoordinator.isRunning || isReconciling ? .gray : .blue)
-                        .disabled(pendingCount == 0 || backupCoordinator.isRunning || isReconciling)
+                        .tint(isLoadingDashboard || dashboardSummary.pendingCount == 0 || backupCoordinator.isRunning || isReconciling ? .gray : .blue)
+                        .disabled(isLoadingDashboard || dashboardSummary.pendingCount == 0 || backupCoordinator.isRunning || isReconciling)
                         Text(backupButtonHint)
                             .font(.footnote).foregroundStyle(.secondary)
                     }
@@ -208,6 +272,9 @@ struct ContentView: View {
                 }
                 .padding(.horizontal, 18)
                 .padding(.bottom, 26)
+            }
+            .onAppear {
+                LaunchDiagnostics.event("BackupHome.OnAppear")
             }
             .background(Color(uiColor: .systemGroupedBackground))
             .toolbar {
@@ -392,7 +459,7 @@ struct ContentView: View {
     }
 
     @MainActor private func startBackup(to server: ServerConfiguration) async {
-        guard !isScanning, !isReconciling else {
+        guard !isScanning, !isReconciling, !isLoadingDashboard else {
             alertMessage = "图库或远程校验正在更新，请稍后再开始备份。"
             return
         }
@@ -411,18 +478,22 @@ struct ContentView: View {
             )
             showingPowerSavingDisplay = false
             guard let fingerprint = currentDestinationFingerprint else { return }
+            let backupRecords = try modelContext.fetch(FetchDescriptor<BackupRecord>())
+            let serverIdentifier = server.credentialIdentifier
+            let predicate = #Predicate<ServerBackupState> { $0.serverIdentifier == serverIdentifier }
+            let backupStates = try modelContext.fetch(FetchDescriptor(predicate: predicate))
             await backupCoordinator.start(
-                records: records,
-                serverBackupStates: serverBackupStates,
+                records: backupRecords,
+                serverBackupStates: backupStates,
                 details: details,
                 destinationName: server.name,
-                serverIdentifier: server.credentialIdentifier,
+                serverIdentifier: serverIdentifier,
                 destinationFingerprint: fingerprint,
                 allowICloudDownload: backupICloudFiles,
                 context: modelContext
             )
         } catch {
-            alertMessage = "无法读取「\(server.name)」的连接密码：\(error.localizedDescription)"
+            alertMessage = "无法准备「\(server.name)」的备份：\(error.localizedDescription)"
         }
     }
 
@@ -437,7 +508,7 @@ struct ContentView: View {
 
         isReconciling = true
         reconciliationProgress = 0
-        reconciliationTotal = records.count
+        reconciliationTotal = dashboardSummary.assetCount
         reconciliationMessage = nil
         let details = SFTPConnectionDetails(
             host: server.host.trimmingCharacters(in: .whitespacesAndNewlines),
@@ -448,13 +519,10 @@ struct ContentView: View {
         )
         let service = BackupReconciliationService()
         let client = SFTPRemoteStorageClient(details: details)
-        let recordSnapshots = records.map {
-            ReconciliationRecordSnapshot(
-                localIdentifier: $0.localIdentifier,
-                isDeletedLocally: $0.status == .deletedLocally
-            )
-        }
+        let libraryIndex = BackupLibraryIndex(modelContainer: modelContext.container)
         do {
+            let recordSnapshots = try await libraryIndex.reconciliationRecords()
+            reconciliationTotal = recordSnapshots.count
             let report = try await service.reconcile(
                 records: recordSnapshots,
                 client: client,
@@ -470,39 +538,11 @@ struct ContentView: View {
                 username: details.username,
                 basePath: details.basePath
             )
-            var statesByAsset = Dictionary(
-                uniqueKeysWithValues: serverBackupStates
-                    .filter { $0.serverIdentifier == server.credentialIdentifier }
-                    .map { ($0.assetIdentifier, $0) }
+            let counts = try await libraryIndex.applyReconciliationResults(
+                results,
+                serverIdentifier: server.credentialIdentifier,
+                destinationFingerprint: fingerprint
             )
-            var matchedCount = 0
-            var needsBackupCount = 0
-            var unverifiableCount = 0
-            let verifiedAt = Date()
-
-            for result in results {
-                guard result.isVerifiable else {
-                    unverifiableCount += 1
-                    continue
-                }
-                let state: ServerBackupState
-                if let existing = statesByAsset[result.localIdentifier] {
-                    state = existing
-                } else {
-                    state = ServerBackupState(
-                        serverIdentifier: server.credentialIdentifier,
-                        assetIdentifier: result.localIdentifier
-                    )
-                    modelContext.insert(state)
-                    statesByAsset[result.localIdentifier] = state
-                }
-                state.isBackedUp = result.isBackedUp
-                state.totalBytes = result.totalBytes
-                state.destinationFingerprint = fingerprint
-                state.lastVerifiedAt = verifiedAt
-                if result.isBackedUp { matchedCount += 1 } else { needsBackupCount += 1 }
-            }
-            try modelContext.save()
             let skippedSummary: String
             if report.skippedRemotePaths.isEmpty {
                 skippedSummary = ""
@@ -510,7 +550,7 @@ struct ContentView: View {
                 let samples = report.skippedRemotePaths.prefix(3).joined(separator: "、")
                 skippedSummary = " 跳过 \(report.skippedRemotePaths.count) 个无法识别的远程条目（\(samples)）；相关项目未更改。"
             }
-            reconciliationMessage = "校验完成：\(matchedCount) 项一致，\(needsBackupCount) 项需备份，\(unverifiableCount) 项无法校验。\(skippedSummary)"
+            reconciliationMessage = "校验完成：\(counts.matchedCount) 项一致，\(counts.needsBackupCount) 项需备份，\(counts.unverifiableCount) 项无法校验。\(skippedSummary)"
         } catch is CancellationError {
             reconciliationMessage = "已取消远程备份校验，原状态未更改。"
         } catch {
@@ -521,37 +561,14 @@ struct ContentView: View {
     }
 
     private var cleanupPage: some View {
-        NavigationStack {
-            List {
-                Section {
-                    Text("删除会同步影响开启 iCloud 照片的设备。请先确认远程备份完整无误。")
-                        .font(.callout).foregroundStyle(.orange)
-                    LabeledContent("已备份项目", value: "\(completedRecords.count) 项")
-                    LabeledContent("可释放空间", value: ByteCountFormatter.string(fromByteCount: completedBytes, countStyle: .file))
-                }
-                Section("已备份文件") {
-                    if completedRecords.isEmpty {
-                        ContentUnavailableView("暂无可清理项目", systemImage: "checkmark.icloud", description: Text("备份成功的照片会显示在这里"))
-                    } else {
-                        ForEach(completedRecords) { record in
-                            HStack {
-                                Image(systemName: record.mediaType == PHAssetMediaType.video.rawValue ? "video" : "photo")
-                                VStack(alignment: .leading) {
-                                    Text(record.creationDate?.formatted(date: .abbreviated, time: .shortened) ?? "日期未知")
-                                    Text(record.localIdentifier).font(.caption2).foregroundStyle(.secondary).lineLimit(1)
-                                }
-                            }
-                        }
-                    }
-                }
-                if !completedRecords.isEmpty {
-                    Section {
-                        Button("删除全部已备份照片与视频", role: .destructive) { showingDeleteConfirmation = true }
-                            .frame(maxWidth: .infinity)
-                    }
-                }
-            }
-            .navigationTitle("已备份与清理")
+        CleanupPage(
+            serverIdentifier: selectedServer?.credentialIdentifier,
+            destinationFingerprint: currentDestinationFingerprint,
+            summary: dashboardSummary,
+            refreshToken: cleanupRefreshToken
+        ) { identifiers in
+            cleanupIdentifiersToDelete = identifiers
+            showingDeleteConfirmation = true
         }
     }
 
@@ -775,7 +792,11 @@ struct ContentView: View {
     }
 
     @MainActor private func refreshAuthorization() async {
+        let interval = LaunchDiagnostics.begin("PhotoLibrary.AuthorizationRefresh")
+        defer { LaunchDiagnostics.end("PhotoLibrary.AuthorizationRefresh", interval) }
+
         authorization = PHPhotoLibrary.authorizationStatus(for: .readWrite)
+        LaunchDiagnostics.log("Photo library authorization status: \(String(describing: authorization))")
         if authorization == .authorized {
             photoLibraryObserver.start { scanLibrary() }
         } else {
@@ -784,7 +805,12 @@ struct ContentView: View {
     }
 
     @MainActor private func requestAuthorization() async {
+        let interval = LaunchDiagnostics.begin("PhotoLibrary.AuthorizationRequest")
+        defer { LaunchDiagnostics.end("PhotoLibrary.AuthorizationRequest", interval) }
+        LaunchDiagnostics.event("PhotoLibrary.AuthorizationRequest.Start")
+
         authorization = await PHPhotoLibrary.requestAuthorization(for: .readWrite)
+        LaunchDiagnostics.log("Photo library authorization request result: \(String(describing: authorization))")
         if authorization == .authorized {
             photoLibraryObserver.start { scanLibrary() }
             scanLibrary()
@@ -795,42 +821,92 @@ struct ContentView: View {
         guard authorization == .authorized else { return }
         guard !backupCoordinator.isRunning, !isReconciling else {
             scanAfterDatabaseActivity = true
+            LaunchDiagnostics.event("PhotoLibrary.ScanDeferred")
             return
         }
         guard !isScanning else {
             scanAfterDatabaseActivity = true
+            LaunchDiagnostics.event("PhotoLibrary.ScanAlreadyRunning")
             return
         }
         isScanning = true
         Task {
+            let fullScanInterval = LaunchDiagnostics.begin("PhotoLibrary.FullScan")
+            defer { LaunchDiagnostics.end("PhotoLibrary.FullScan", fullScanInterval) }
+            LaunchDiagnostics.event("PhotoLibrary.FullScan.Start")
+
+            let photoKitInterval = LaunchDiagnostics.begin("PhotoKit.FetchAndEnumerateAssets")
             let scanResult = await Task.detached(priority: .userInitiated) {
                 let assets = PHAsset.fetchAssets(with: PHFetchOptions())
-                var photos = 0
-                var videos = 0
                 var discovered: [DiscoveredPhotoAsset] = []
                 discovered.reserveCapacity(assets.count)
                 assets.enumerateObjects { asset, _, _ in
                     guard asset.mediaType == .video || asset.mediaType == .image else { return }
-                    if asset.mediaType == .video { videos += 1 } else { photos += 1 }
                     discovered.append(DiscoveredPhotoAsset(
                         localIdentifier: asset.localIdentifier,
                         mediaType: asset.mediaType.rawValue,
                         creationDate: asset.creationDate
                     ))
                 }
-                return (photos, videos, discovered)
+                return discovered
             }.value
+            LaunchDiagnostics.end("PhotoKit.FetchAndEnumerateAssets", photoKitInterval)
 
-            assetCount = scanResult.0 + scanResult.1
-            videoCount = scanResult.1
+            LaunchDiagnostics.log("PhotoKit scan discovered \(scanResult.count) assets")
+            let databaseSyncInterval = LaunchDiagnostics.begin("SwiftData.SynchronizeLibraryRecords")
             let libraryIndex = BackupLibraryIndex(modelContainer: modelContext.container)
             do {
-                try await libraryIndex.synchronizeRecords(with: scanResult.2)
+                try await libraryIndex.synchronizeRecords(with: scanResult)
+                LaunchDiagnostics.end("SwiftData.SynchronizeLibraryRecords", databaseSyncInterval)
             } catch {
+                LaunchDiagnostics.end("SwiftData.SynchronizeLibraryRecords", databaseSyncInterval)
+                LaunchDiagnostics.log("Photo library database sync failed: \(String(describing: type(of: error)))")
                 alertMessage = "图库索引保存失败：\(error.localizedDescription)"
             }
             isScanning = false
+            if !didLogInitialLibraryScan {
+                didLogInitialLibraryScan = true
+                LaunchDiagnostics.event("PhotoLibrary.InitialScan.Finished")
+            }
+            refreshDashboardSummary(reason: "library-scan-finished")
             runDeferredLibraryScanIfNeeded()
+        }
+    }
+
+    private func refreshDashboardSummary(reason: String) {
+        let requestID = UUID()
+        dashboardRequestID = requestID
+        isLoadingDashboard = true
+        let serverIdentifier = selectedServer?.credentialIdentifier
+        let fingerprint = currentDestinationFingerprint
+        let libraryIndex = BackupLibraryIndex(modelContainer: modelContext.container)
+
+        Task {
+            let interval = LaunchDiagnostics.begin("SwiftData.LoadDashboardSummary")
+            defer { LaunchDiagnostics.end("SwiftData.LoadDashboardSummary", interval) }
+            LaunchDiagnostics.log("Dashboard summary started; reason=\(reason)")
+
+            do {
+                let summary = try await libraryIndex.dashboardSummary(
+                    serverIdentifier: serverIdentifier,
+                    destinationFingerprint: fingerprint
+                )
+                guard dashboardRequestID == requestID else { return }
+                dashboardSummary = summary
+                isLoadingDashboard = false
+                LaunchDiagnostics.log(
+                    "Dashboard summary finished; assets=\(summary.assetCount), backedUp=\(summary.completedCount), pending=\(summary.pendingCount)"
+                )
+                if !didLogInitialDashboardSummary {
+                    didLogInitialDashboardSummary = true
+                    LaunchDiagnostics.event("DashboardSummary.InitialLoad.Completed")
+                }
+            } catch {
+                guard dashboardRequestID == requestID else { return }
+                isLoadingDashboard = false
+                LaunchDiagnostics.log("Dashboard summary failed: \(String(describing: type(of: error)))")
+                alertMessage = "读取备份统计失败：\(error.localizedDescription)"
+            }
         }
     }
 
@@ -844,20 +920,22 @@ struct ContentView: View {
     }
 
     private func deleteCompletedAssets() {
-        let identifiers = completedRecords.map(\.localIdentifier)
+        let identifiers = cleanupIdentifiersToDelete
         let result = PHAsset.fetchAssets(withLocalIdentifiers: identifiers, options: nil)
         PHPhotoLibrary.shared().performChanges {
             PHAssetChangeRequest.deleteAssets(result)
         } completionHandler: { success, error in
             Task { @MainActor in
                 guard success else { alertMessage = error?.localizedDescription ?? "删除未获允许，项目状态保持不变。"; return }
-                for record in completedRecords {
-                    record.status = .deletedLocally
-                    record.deletedAt = Date()
+                let libraryIndex = BackupLibraryIndex(modelContainer: modelContext.container)
+                do {
+                    try await libraryIndex.markLocallyDeleted(Set(identifiers))
+                    cleanupRefreshToken += 1
+                    refreshDashboardSummary(reason: "assets-deleted")
+                    alertMessage = "已请求系统删除确认。已备份记录已更新。"
+                } catch {
+                    alertMessage = "照片已删除，但更新本地备份记录失败：\(error.localizedDescription)"
                 }
-                try? modelContext.save()
-                scanLibrary()
-                alertMessage = "已请求系统删除确认。已备份记录已更新。"
             }
         }
     }
@@ -865,6 +943,221 @@ struct ContentView: View {
     private func openSettings() {
         guard let url = URL(string: UIApplication.openSettingsURLString) else { return }
         UIApplication.shared.open(url)
+    }
+}
+
+private struct CleanupPage: View {
+    @Environment(\.modelContext) private var modelContext
+    let serverIdentifier: String?
+    let destinationFingerprint: String?
+    let summary: BackupDashboardSummary
+    let refreshToken: Int
+    let onDeleteRequest: ([String]) -> Void
+
+    @State private var assets: [CleanupAssetSnapshot] = []
+    @State private var isLoading = true
+    @State private var loadError: String?
+
+    private var loadKey: String {
+        "\(serverIdentifier ?? "")|\(destinationFingerprint ?? "")|\(refreshToken)"
+    }
+
+    var body: some View {
+        NavigationStack {
+            List {
+                Section {
+                    Text("删除会同步影响开启 iCloud 照片的设备。请先确认远程备份完整无误。")
+                        .font(.callout).foregroundStyle(.orange)
+                    LabeledContent("已备份项目", value: "\(summary.completedCount) 项")
+                    LabeledContent("可释放空间", value: ByteCountFormatter.string(fromByteCount: summary.completedBytes, countStyle: .file))
+                }
+                Section("已备份文件") {
+                    if isLoading {
+                        ProgressView("正在读取已备份清单…")
+                    } else if let loadError {
+                        ContentUnavailableView("无法读取备份清单", systemImage: "exclamationmark.triangle", description: Text(loadError))
+                    } else if assets.isEmpty {
+                        ContentUnavailableView("暂无可清理项目", systemImage: "checkmark.icloud", description: Text("备份成功的照片会显示在这里"))
+                    } else {
+                        ForEach(assets) { asset in
+                            HStack {
+                                Image(systemName: asset.mediaType == PHAssetMediaType.video.rawValue ? "video" : "photo")
+                                VStack(alignment: .leading) {
+                                    Text(asset.creationDate?.formatted(date: .abbreviated, time: .shortened) ?? "日期未知")
+                                    Text(asset.localIdentifier).font(.caption2).foregroundStyle(.secondary).lineLimit(1)
+                                }
+                            }
+                        }
+                    }
+                }
+                if !assets.isEmpty && loadError == nil {
+                    Section {
+                        Button("删除全部已备份照片与视频", role: .destructive) {
+                            onDeleteRequest(assets.map(\.localIdentifier))
+                        }
+                        .frame(maxWidth: .infinity)
+                    }
+                }
+            }
+            .navigationTitle("已备份与清理")
+        }
+        .task(id: loadKey) {
+            await loadAssets()
+        }
+    }
+
+    @MainActor
+    private func loadAssets() async {
+        isLoading = true
+        loadError = nil
+        let libraryIndex = BackupLibraryIndex(modelContainer: modelContext.container)
+        do {
+            assets = try await libraryIndex.cleanupAssets(
+                serverIdentifier: serverIdentifier,
+                destinationFingerprint: destinationFingerprint
+            )
+        } catch {
+            loadError = error.localizedDescription
+        }
+        isLoading = false
+    }
+}
+
+private struct LaunchSplashView: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var isPulsing = false
+    @State private var isOrbiting = false
+
+    var body: some View {
+        ZStack {
+            Color(uiColor: .systemGroupedBackground)
+                .ignoresSafeArea()
+
+            Circle()
+                .fill(
+                    RadialGradient(
+                        colors: [Color.blue.opacity(0.13), Color.blue.opacity(0)],
+                        center: .center,
+                        startRadius: 16,
+                        endRadius: 230
+                    )
+                )
+                .frame(width: 460, height: 460)
+                .offset(x: 125, y: -205)
+                .accessibilityHidden(true)
+
+            VStack(spacing: 30) {
+                ZStack {
+                    Circle()
+                        .fill(Color.blue.opacity(0.06))
+                        .frame(width: 206, height: 206)
+                        .scaleEffect(isPulsing ? 1.04 : 0.94)
+
+                    Circle()
+                        .trim(from: 0.08, to: 0.88)
+                        .stroke(
+                            AngularGradient(
+                                colors: [.blue.opacity(0.08), .cyan.opacity(0.75), .blue.opacity(0.08)],
+                                center: .center
+                            ),
+                            style: StrokeStyle(lineWidth: 2, lineCap: .round)
+                        )
+                        .frame(width: 184, height: 184)
+                        .rotationEffect(.degrees(isOrbiting ? 360 : 0))
+
+                    RoundedRectangle(cornerRadius: 25, style: .continuous)
+                        .fill(Color(uiColor: .secondarySystemGroupedBackground))
+                        .frame(width: 104, height: 114)
+                        .rotationEffect(.degrees(-9))
+                        .offset(x: -23, y: -4)
+                        .shadow(color: .black.opacity(0.07), radius: 12, y: 7)
+
+                    RoundedRectangle(cornerRadius: 28, style: .continuous)
+                        .fill(
+                            LinearGradient(
+                                colors: [Color(red: 0.27, green: 0.67, blue: 1), Color(red: 0.25, green: 0.40, blue: 0.92)],
+                                startPoint: .topLeading,
+                                endPoint: .bottomTrailing
+                            )
+                        )
+                        .frame(width: 112, height: 120)
+                        .overlay {
+                            Image(systemName: "photo.on.rectangle.angled")
+                                .font(.system(size: 48, weight: .medium))
+                                .foregroundStyle(.white)
+                        }
+                        .rotationEffect(.degrees(isPulsing ? -3 : 3))
+                        .offset(x: -8, y: -8)
+                        .shadow(color: .blue.opacity(0.22), radius: 18, y: 10)
+
+                    Image(systemName: "arrow.up")
+                        .font(.system(size: 13, weight: .bold))
+                        .foregroundStyle(Color.blue)
+                        .frame(width: 32, height: 32)
+                        .background(Color(uiColor: .systemBackground), in: Circle())
+                        .shadow(color: .black.opacity(0.1), radius: 6, y: 3)
+                        .offset(x: isPulsing ? 39 : 31, y: isPulsing ? 23 : 34)
+
+                    Image(systemName: "externaldrive.fill")
+                        .font(.system(size: 23, weight: .semibold))
+                        .foregroundStyle(.white)
+                        .frame(width: 62, height: 62)
+                        .background(
+                            LinearGradient(
+                                colors: [Color(red: 0.22, green: 0.75, blue: 0.72), Color(red: 0.14, green: 0.57, blue: 0.59)],
+                                startPoint: .topLeading,
+                                endPoint: .bottomTrailing
+                            ),
+                            in: Circle()
+                        )
+                        .overlay(Circle().stroke(Color(uiColor: .systemBackground), lineWidth: 4))
+                        .shadow(color: .teal.opacity(0.2), radius: 12, y: 7)
+                        .offset(x: 62, y: 57)
+                }
+                .frame(width: 240, height: 230)
+                .accessibilityHidden(true)
+
+                VStack(spacing: 8) {
+                    Text("照片备份")
+                        .font(.title2.bold())
+                        .foregroundStyle(.primary)
+                    Text("让珍贵回忆，安心抵达")
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                }
+
+                HStack(spacing: 9) {
+                    HStack(spacing: 5) {
+                        ForEach(0..<3, id: \.self) { index in
+                            Capsule()
+                                .fill(Color.blue.opacity(isPulsing ? 0.8 : 0.3))
+                                .frame(width: isPulsing && index == 1 ? 14 : 6, height: 6)
+                                .animation(
+                                    .easeInOut(duration: 0.75)
+                                        .repeatForever(autoreverses: true)
+                                        .delay(Double(index) * 0.14),
+                                    value: isPulsing
+                                )
+                        }
+                    }
+                    Text("正在准备安全备份")
+                        .font(.footnote.weight(.medium))
+                        .foregroundStyle(.secondary)
+                }
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel("正在准备安全备份")
+            }
+            .padding(.bottom, 30)
+        }
+        .onAppear {
+            guard !reduceMotion else { return }
+            withAnimation(.easeInOut(duration: 1.55).repeatForever(autoreverses: true)) {
+                isPulsing = true
+            }
+            withAnimation(.linear(duration: 10).repeatForever(autoreverses: false)) {
+                isOrbiting = true
+            }
+        }
     }
 }
 
@@ -876,8 +1169,11 @@ private final class PhotoLibraryChangeObserver: NSObject, ObservableObject, PHPh
     func start(onChange: @escaping () -> Void) {
         self.onChange = onChange
         guard !isRegistered else { return }
+        let interval = LaunchDiagnostics.begin("PhotoLibrary.RegisterChangeObserver")
+        defer { LaunchDiagnostics.end("PhotoLibrary.RegisterChangeObserver", interval) }
         PHPhotoLibrary.shared().register(self)
         isRegistered = true
+        LaunchDiagnostics.event("PhotoLibrary.ChangeObserver.Registered")
     }
 
     func stop() {
@@ -889,6 +1185,7 @@ private final class PhotoLibraryChangeObserver: NSObject, ObservableObject, PHPh
 
     nonisolated func photoLibraryDidChange(_ changeInstance: PHChange) {
         Task { @MainActor [weak self] in
+            LaunchDiagnostics.event("PhotoLibrary.ChangeObserved")
             self?.onChange?()
         }
     }
@@ -901,16 +1198,21 @@ private struct GalleryEntry: Identifiable {
 }
 
 private struct GalleryPreviewView: View {
-    let backedUpIdentifiers: Set<String>
+    @Environment(\.modelContext) private var modelContext
+    let serverIdentifier: String?
+    let destinationFingerprint: String?
     @State private var entries: [GalleryEntry] = []
     @State private var selectedEntry: GalleryEntry?
     @State private var isLoading = true
+    @State private var loadError: String?
     private let columns = [GridItem(.adaptive(minimum: 105), spacing: 3)]
 
     var body: some View {
         Group {
             if isLoading {
                 ProgressView("正在读取照片与视频…")
+            } else if let loadError {
+                ContentUnavailableView("无法读取备份状态", systemImage: "exclamationmark.triangle", description: Text(loadError))
             } else if entries.isEmpty {
                 ContentUnavailableView("图库为空", systemImage: "photo.on.rectangle.angled")
             } else {
@@ -953,13 +1255,26 @@ private struct GalleryPreviewView: View {
         }
         .navigationTitle("照片与视频（\(entries.count)）")
         .navigationBarTitleDisplayMode(.inline)
-        .task { loadAssets() }
+        .task { await loadAssets() }
         .sheet(item: $selectedEntry) { entry in
             GalleryDetailView(entry: entry)
         }
     }
 
-    private func loadAssets() {
+    private func loadAssets() async {
+        let libraryIndex = BackupLibraryIndex(modelContainer: modelContext.container)
+        let backedUpIdentifiers: Set<String>
+        do {
+            backedUpIdentifiers = try await libraryIndex.backedUpIdentifiers(
+                serverIdentifier: serverIdentifier,
+                destinationFingerprint: destinationFingerprint
+            )
+        } catch {
+            loadError = error.localizedDescription
+            isLoading = false
+            return
+        }
+
         let options = PHFetchOptions()
         options.sortDescriptors = [NSSortDescriptor(key: "creationDate", ascending: false)]
         let fetched = PHAsset.fetchAssets(with: options)

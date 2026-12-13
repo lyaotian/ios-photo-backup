@@ -1,4 +1,5 @@
 import Foundation
+import SwiftData
 import Testing
 @testable import ios_photo_backup
 
@@ -100,5 +101,41 @@ struct BackupPlanningTests {
 
         #expect(firstComputer.key != secondComputer.key)
         #expect(firstComputer.key == samePair.key)
+    }
+
+    @Test @MainActor func dashboardSummaryCountsOnlySelectedServerAndActiveAssets() async throws {
+        let schema = Schema([BackupRecord.self, ServerBackupState.self, ServerConfiguration.self])
+        let configuration = ModelConfiguration(schema: schema, isStoredInMemoryOnly: true)
+        let container = try ModelContainer(for: schema, configurations: [configuration])
+        let context = container.mainContext
+        context.insert(BackupRecord(localIdentifier: "pending", mediaType: 1, creationDate: nil))
+        context.insert(BackupRecord(localIdentifier: "backed-up", mediaType: 2, creationDate: nil))
+        context.insert(BackupRecord(localIdentifier: "deleted", mediaType: 1, creationDate: nil, status: .deletedLocally))
+        context.insert(ServerBackupState(
+            serverIdentifier: "pc-one",
+            assetIdentifier: "backed-up",
+            isBackedUp: true,
+            totalBytes: 123,
+            destinationFingerprint: "destination-one"
+        ))
+        context.insert(ServerBackupState(
+            serverIdentifier: "pc-two",
+            assetIdentifier: "pending",
+            isBackedUp: true,
+            totalBytes: 456,
+            destinationFingerprint: "destination-one"
+        ))
+        try context.save()
+
+        let summary = try await BackupLibraryIndex(modelContainer: container).dashboardSummary(
+            serverIdentifier: "pc-one",
+            destinationFingerprint: "destination-one"
+        )
+
+        #expect(summary.assetCount == 2)
+        #expect(summary.videoCount == 1)
+        #expect(summary.completedCount == 1)
+        #expect(summary.pendingCount == 1)
+        #expect(summary.completedBytes == 123)
     }
 }
