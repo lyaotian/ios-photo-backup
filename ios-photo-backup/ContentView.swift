@@ -26,6 +26,7 @@ struct ContentView: View {
     @State private var cleanupRefreshToken = 0
     @State private var showingDestinationPicker = false
     @State private var showingPowerSavingDisplay = false
+    @State private var lastUserInteractionAt = Date()
     @State private var startsBackupAfterChoosing = false
     @State private var isReconciling = false
     @State private var reconciliationProgress = 0
@@ -54,6 +55,12 @@ struct ContentView: View {
         return "开始前可以选择本次备份的远程电脑。"
     }
     private var hasFullAccess: Bool { authorization == .authorized }
+    private var powerSavingIdleTimerKey: Date? {
+        guard backupCoordinator.isRunning,
+              !backupCoordinator.isPaused,
+              !showingPowerSavingDisplay else { return nil }
+        return lastUserInteractionAt
+    }
     private var selectedServer: ServerConfiguration? {
         servers.first(where: { $0.credentialIdentifier == selectedServerID }) ?? servers.first
     }
@@ -87,6 +94,20 @@ struct ContentView: View {
             }
         }
         .animation(.easeInOut(duration: 0.35), value: isPreparingLaunch)
+        .simultaneousGesture(
+            DragGesture(minimumDistance: 0)
+                .onChanged { _ in lastUserInteractionAt = Date() }
+        )
+        .task(id: powerSavingIdleTimerKey) {
+            guard powerSavingIdleTimerKey != nil else { return }
+            try? await Task.sleep(for: .seconds(30))
+            guard !Task.isCancelled,
+                  backupCoordinator.isRunning,
+                  !backupCoordinator.isPaused,
+                  !showingPowerSavingDisplay,
+                  Date().timeIntervalSince(lastUserInteractionAt) >= 30 else { return }
+            showingPowerSavingDisplay = true
+        }
         .onAppear {
             LaunchDiagnostics.event("ContentView.OnAppear")
         }
@@ -136,6 +157,7 @@ struct ContentView: View {
             }
         }
         .onChange(of: backupCoordinator.isPaused) { _, isPaused in
+            lastUserInteractionAt = Date()
             UIApplication.shared.isIdleTimerDisabled = showingPowerSavingDisplay || (backupCoordinator.isRunning && !isPaused)
         }
         .onChange(of: backupCoordinator.isFinished) { _, isFinished in
@@ -171,6 +193,7 @@ struct ContentView: View {
         }
         .fullScreenCover(isPresented: $showingPowerSavingDisplay) {
             BackupPowerSavingView(coordinator: backupCoordinator, progress: backupCoordinator.progress) {
+                lastUserInteractionAt = Date()
                 showingPowerSavingDisplay = false
             }
         }
@@ -191,7 +214,10 @@ struct ContentView: View {
                         backupButtonHint: backupButtonHint,
                         onChooseDestination: chooseDestination,
                         onBeginBackup: beginBackupSelection,
-                        onShowPowerSaving: { showingPowerSavingDisplay = true }
+                        onShowPowerSaving: {
+                            lastUserInteractionAt = Date()
+                            showingPowerSavingDisplay = true
+                        }
                     )
                     .background {
                         GeometryReader { geometry in
@@ -398,6 +424,7 @@ struct ContentView: View {
                 basePath: server.basePath
             )
             showingPowerSavingDisplay = false
+            lastUserInteractionAt = Date()
             guard let fingerprint = currentDestinationFingerprint else { return }
             let backupRecords = try modelContext.fetch(FetchDescriptor<BackupRecord>())
             let serverIdentifier = server.credentialIdentifier

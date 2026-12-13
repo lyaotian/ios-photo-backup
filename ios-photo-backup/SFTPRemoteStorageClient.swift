@@ -124,13 +124,8 @@ actor SFTPRemoteStorageClient: RemoteStorageClient {
             throw SFTPStorageError.fileNotOpen
         }
         try await file.close()
-        do {
-            try await sftp.rename(at: temporaryPath, to: finalPath)
-        } catch {
-            // SFTP servers differ on whether rename replaces an existing file.
-            try? await sftp.remove(at: finalPath)
-            try await sftp.rename(at: temporaryPath, to: finalPath)
-        }
+        // A failed response can follow a successful server-side rename; never delete the destination to retry.
+        try await sftp.rename(at: temporaryPath, to: finalPath)
     }
 
     func removeFile(at path: String) async throws {
