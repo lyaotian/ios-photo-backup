@@ -25,6 +25,52 @@ enum BackupTransferError: LocalizedError {
     }
 }
 
+nonisolated final class PhotoKitDataRequestCancellation: @unchecked Sendable {
+    private let lock = NSLock()
+    private let cancelRequest: @Sendable (PHAssetResourceDataRequestID) -> Void
+    private let onCancellation: @Sendable () -> Void
+    private var requestID: PHAssetResourceDataRequestID?
+    private var cancellationRequested = false
+    private var cancellationIssued = false
+
+    init(
+        cancelRequest: @escaping @Sendable (PHAssetResourceDataRequestID) -> Void,
+        onCancellation: @escaping @Sendable () -> Void = {}
+    ) {
+        self.cancelRequest = cancelRequest
+        self.onCancellation = onCancellation
+    }
+
+    func setRequestID(_ requestID: PHAssetResourceDataRequestID) {
+        lock.lock()
+        let shouldCancel = cancellationRequested && !cancellationIssued
+        if shouldCancel {
+            cancellationIssued = true
+        } else {
+            self.requestID = requestID
+        }
+        lock.unlock()
+
+        if shouldCancel { cancelRequest(requestID) }
+    }
+
+    @discardableResult
+    func cancel() -> Bool {
+        lock.lock()
+        let isFirstCancellation = !cancellationRequested
+        cancellationRequested = true
+        let requestID = self.requestID
+        self.requestID = nil
+        let shouldCancel = requestID != nil && !cancellationIssued
+        if shouldCancel { cancellationIssued = true }
+        lock.unlock()
+
+        if isFirstCancellation { onCancellation() }
+        if shouldCancel, let requestID { cancelRequest(requestID) }
+        return isFirstCancellation
+    }
+}
+
 /// Drops redundant PhotoKit progress notifications before they create MainActor tasks.
 nonisolated private final class ProgressUpdateThrottle: @unchecked Sendable {
     private let lock = NSLock()
@@ -63,9 +109,15 @@ actor PhotoResourceStreamer {
         }
 
         let consumedChunk = DispatchSemaphore(value: 0)
+        let requestManager = manager
+        let requestCancellation = PhotoKitDataRequestCancellation { requestID in
+            requestManager.cancelDataRequest(requestID)
+        } onCancellation: {
+            consumedChunk.signal()
+        }
         let chunks = AsyncThrowingStream<Data, Error>(bufferingPolicy: .bufferingOldest(1)) { continuation in
-            continuation.onTermination = { _ in consumedChunk.signal() }
-            _ = manager.requestData(for: resource, options: options, dataReceivedHandler: { data in
+            continuation.onTermination = { _ in requestCancellation.cancel() }
+            let requestID = manager.requestData(for: resource, options: options, dataReceivedHandler: { data in
                 switch continuation.yield(data) {
                 case .enqueued:
                     consumedChunk.wait()
@@ -80,15 +132,25 @@ actor PhotoResourceStreamer {
                 if let error { continuation.finish(throwing: BackupTransferError.resourceReadFailed(error.localizedDescription)) }
                 else { continuation.finish() }
             })
+            requestCancellation.setRequestID(requestID)
         }
 
         var hasher = SHA256()
         var byteCount: Int64 = 0
-        for try await data in chunks {
-            try Task.checkCancellation()
-            hasher.update(data: data)
-            byteCount += Int64(data.count)
-            consumedChunk.signal()
+        do {
+            try await withTaskCancellationHandler {
+                for try await data in chunks {
+                    try Task.checkCancellation()
+                    hasher.update(data: data)
+                    byteCount += Int64(data.count)
+                    consumedChunk.signal()
+                }
+            } onCancel: {
+                requestCancellation.cancel()
+            }
+        } catch {
+            requestCancellation.cancel()
+            throw error
         }
         let sha256 = hasher.finalize().map { String(format: "%02x", $0) }.joined()
         return FileContentDigest(byteCount: byteCount, sha256: sha256)
@@ -106,12 +168,18 @@ actor PhotoResourceStreamer {
             guard progressThrottle.shouldPublish() else { return }
             Task { @MainActor in progress(value) }
         }
+        let consumedChunk = DispatchSemaphore(value: 0)
+        let requestManager = manager
+        let requestCancellation = PhotoKitDataRequestCancellation { requestID in
+            requestManager.cancelDataRequest(requestID)
+        } onCancellation: {
+            consumedChunk.signal()
+        }
 
         do {
-            let consumedChunk = DispatchSemaphore(value: 0)
             let chunks = AsyncThrowingStream<Data, Error>(bufferingPolicy: .bufferingOldest(1)) { continuation in
-                continuation.onTermination = { _ in consumedChunk.signal() }
-                _ = manager.requestData(for: resource, options: options, dataReceivedHandler: { data in
+                continuation.onTermination = { _ in requestCancellation.cancel() }
+                let requestID = manager.requestData(for: resource, options: options, dataReceivedHandler: { data in
                     switch continuation.yield(data) {
                     case .enqueued:
                         // Keep at most one pending PhotoKit chunk while the remote write completes.
@@ -127,29 +195,33 @@ actor PhotoResourceStreamer {
                     if let error { continuation.finish(throwing: BackupTransferError.resourceReadFailed(error.localizedDescription)) }
                     else { continuation.finish() }
                 })
+                requestCancellation.setRequestID(requestID)
             }
             var buffer = Data()
             var pendingProgressBytes = 0
             var lastProgressUpdateAt = ProcessInfo.processInfo.systemUptime
-            for try await data in chunks {
-                await pauseGate.waitUntilResumed()
-                buffer.append(data)
-                if buffer.count >= chunkSize {
-                    do { try await client.write(buffer, to: temporaryPath) }
-                    catch { consumedChunk.signal(); throw error }
-                    consumedChunk.signal()
-                    pendingProgressBytes += buffer.count
-                    buffer = Data()
-                    let now = ProcessInfo.processInfo.systemUptime
-                    if now - lastProgressUpdateAt >= 0.15 {
-                        await bytesSent(pendingProgressBytes)
-                        pendingProgressBytes = 0
-                        lastProgressUpdateAt = now
+            try await withTaskCancellationHandler {
+                for try await data in chunks {
+                    await pauseGate.waitUntilResumed()
+                    buffer.append(data)
+                    if buffer.count >= chunkSize {
+                        try await client.write(buffer, to: temporaryPath)
+                        consumedChunk.signal()
+                        pendingProgressBytes += buffer.count
+                        buffer = Data()
+                        let now = ProcessInfo.processInfo.systemUptime
+                        if now - lastProgressUpdateAt >= 0.15 {
+                            await bytesSent(pendingProgressBytes)
+                            pendingProgressBytes = 0
+                            lastProgressUpdateAt = now
+                        }
+                    } else {
+                        // Acknowledge each callback so the PhotoKit producer only stays one chunk ahead.
+                        consumedChunk.signal()
                     }
-                } else {
-                    // Acknowledge each callback so the PhotoKit producer only stays one chunk ahead.
-                    consumedChunk.signal()
                 }
+            } onCancel: {
+                requestCancellation.cancel()
             }
             if !buffer.isEmpty {
                 try await client.write(buffer, to: temporaryPath)
@@ -158,6 +230,7 @@ actor PhotoResourceStreamer {
             if pendingProgressBytes > 0 { await bytesSent(pendingProgressBytes) }
             try await client.finishFile(at: temporaryPath, renamingTo: path)
         } catch {
+            requestCancellation.cancel()
             try? await client.removeFile(at: temporaryPath)
             throw error
         }

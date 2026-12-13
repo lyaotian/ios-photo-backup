@@ -1,4 +1,5 @@
 import Foundation
+import Photos
 import SwiftData
 import Testing
 @testable import ios_photo_backup
@@ -25,17 +26,14 @@ struct BackupPlanningTests {
 
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = TimeZone(secondsFromGMT: 0)!
-        let date = calendar.date(from: DateComponents(year: 2024, month: 2, day: 3, hour: 12))!
-        let formatter = DateFormatter()
-        formatter.timeZone = TimeZone.current
-        formatter.dateFormat = "yyyy/yyyy-MM"
-        #expect(BackupPlanning.relativeDirectory(for: date) == formatter.string(from: date))
+        let date = calendar.date(from: DateComponents(year: 2024, month: 2, day: 1, hour: 0, minute: 30))!
+        #expect(BackupPlanning.relativeDirectory(for: date) == "2024/2024-02")
     }
 
     @Test func distinctResourceTypesShareAnAssetNameWithoutColliding() {
         var calendar = Calendar(identifier: .gregorian)
-        calendar.timeZone = TimeZone.current
-        let date = calendar.date(from: DateComponents(year: 2024, month: 2, day: 3, hour: 4, minute: 5, second: 6))!
+        calendar.timeZone = TimeZone(secondsFromGMT: 0)!
+        let date = calendar.date(from: DateComponents(year: 2024, month: 2, day: 1, hour: 0, minute: 5, second: 6))!
         let names = BackupPlanning.fileNames(
             for: [
                 BackupResourceDescriptor(fileExtension: "HEIC", kind: "photo"),
@@ -47,7 +45,38 @@ struct BackupPlanningTests {
         let stems = names.map { URL(fileURLWithPath: $0).deletingPathExtension().lastPathComponent }
         #expect(stems[0] == stems[1])
         #expect(names.map { URL(fileURLWithPath: $0).pathExtension } == ["heic", "mov"])
-        #expect(stems[0].hasPrefix("20240203_040506_"))
+        #expect(stems[0].hasPrefix("20240201_000506_"))
+    }
+
+    @Test func legacyDatePrefixedFileNamesMatchTheSameAssetSuffix() {
+        let localIdentifier = "AB12CD34-extra/0"
+        let expectedName = BackupPlanning.fileNames(
+            for: [BackupResourceDescriptor(fileExtension: "heic", kind: "photo")],
+            creationDate: Date(timeIntervalSince1970: 1_706_745_906),
+            localIdentifier: localIdentifier
+        )[0]
+        let suffix = BackupPlanning.assetFileNameSuffix(expectedName, localIdentifier: localIdentifier)!
+        let legacyName = "20240131_160506_\(suffix)"
+
+        #expect(BackupPlanning.legacyDateIndependentSuffix(from: legacyName) == suffix)
+        #expect(BackupPlanning.legacyDateIndependentSuffix(from: "UnknownDate_\(suffix)") == nil)
+        #expect(BackupPlanning.assetFileNameSuffix(expectedName, localIdentifier: "different-asset") == nil)
+    }
+
+    @Test func photoKitRequestCancellationHandlesCancellationBeforeRequestIDAndIsIdempotent() {
+        let recorder = PhotoKitRequestCancellationRecorder()
+        let cancellation = PhotoKitDataRequestCancellation { recorder.record($0) }
+
+        #expect(cancellation.cancel())
+        cancellation.setRequestID(101)
+        #expect(!cancellation.cancel())
+
+        let activeRequestCancellation = PhotoKitDataRequestCancellation { recorder.record($0) }
+        activeRequestCancellation.setRequestID(202)
+        #expect(activeRequestCancellation.cancel())
+        #expect(!activeRequestCancellation.cancel())
+
+        #expect(recorder.requestIDs == [101, 202])
     }
 
     @Test func differentAssetsWithSameShortIdentifierPrefixGetDistinctNames() {
@@ -164,6 +193,23 @@ struct BackupPlanningTests {
         #expect(summary.completedCount == 1)
         #expect(summary.pendingCount == 1)
         #expect(summary.completedBytes == 123)
+    }
+}
+
+private final class PhotoKitRequestCancellationRecorder: @unchecked Sendable {
+    private let lock = NSLock()
+    private var recordedRequestIDs: [PHAssetResourceDataRequestID] = []
+
+    var requestIDs: [PHAssetResourceDataRequestID] {
+        lock.lock()
+        defer { lock.unlock() }
+        return recordedRequestIDs
+    }
+
+    func record(_ requestID: PHAssetResourceDataRequestID) {
+        lock.lock()
+        defer { lock.unlock() }
+        recordedRequestIDs.append(requestID)
     }
 }
 

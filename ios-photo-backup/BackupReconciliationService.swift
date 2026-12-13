@@ -31,12 +31,18 @@ actor BackupReconciliationService {
         do {
             try Task.checkCancellation()
             try await client.connect(createRootIfNeeded: false)
-            var remoteListing = try await client.listFilesRecursively()
+            let remoteListing = try await client.listFilesRecursively()
             let remoteFilesByPath = Dictionary(uniqueKeysWithValues: remoteListing.files.map {
                 ($0.relativePath, $0)
             })
+            var remoteFilesByLegacyName: [String: [RemoteFileEntry]] = [:]
+            for remoteFile in remoteListing.files {
+                let fileName = remoteFile.relativePath.split(separator: "/").last.map(String.init) ?? remoteFile.relativePath
+                if let suffix = BackupPlanning.legacyDateIndependentSuffix(from: fileName) {
+                    remoteFilesByLegacyName[suffix, default: []].append(remoteFile)
+                }
+            }
             let skippedRemotePaths = Set(remoteListing.skippedPaths)
-            remoteListing.files.removeAll(keepingCapacity: false)
             let identifiers = records.filter { !$0.isDeletedLocally }.map(\.localIdentifier)
             let fetchedAssets = PHAsset.fetchAssets(withLocalIdentifiers: identifiers, options: nil)
             var assetsByIdentifier: [String: PHAsset] = [:]
@@ -98,7 +104,16 @@ actor BackupReconciliationService {
                     for (resource, name) in zip(resources, names) {
                         try Task.checkCancellation()
                         let relativePath = "\(directory)/\(name)"
-                        guard let remoteFile = remoteFilesByPath[relativePath] else {
+                        var remoteCandidates: [RemoteFileEntry] = []
+                        if let exactFile = remoteFilesByPath[relativePath] {
+                            remoteCandidates.append(exactFile)
+                        }
+                        if let suffix = BackupPlanning.assetFileNameSuffix(name, localIdentifier: asset.localIdentifier) {
+                            remoteCandidates += (remoteFilesByLegacyName[suffix] ?? []).filter {
+                                $0.relativePath != relativePath
+                            }
+                        }
+                        guard !remoteCandidates.isEmpty else {
                             if isPathSkipped(relativePath, skippedPaths: skippedRemotePaths) {
                                 throw SkippedRemotePath(path: relativePath)
                             }
@@ -109,26 +124,30 @@ actor BackupReconciliationService {
                         let localDigest = try await streamer.digest(resource, allowICloudDownload: allowICloudDownload)
                         try Task.checkCancellation()
                         totalBytes += localDigest.byteCount
-                        if let listedSize = remoteFile.byteCount,
-                           listedSize != localDigest.byteCount {
+                        var matchedRemotePath: String?
+                        for remoteFile in remoteCandidates {
+                            if let listedSize = remoteFile.byteCount,
+                               listedSize != localDigest.byteCount {
+                                continue
+                            }
+                            let remoteDigest = try await client.digestFile(at: remoteFile.relativePath)
+                            try Task.checkCancellation()
+                            if remoteDigest.byteCount == localDigest.byteCount && remoteDigest.sha256 == localDigest.sha256 {
+                                matchedRemotePath = remoteFile.relativePath
+                                break
+                            }
+                        }
+                        guard let matchedRemotePath else {
                             allMatched = false
                             continue
                         }
-                        let remoteDigest = try await client.digestFile(at: relativePath)
-                        try Task.checkCancellation()
-                        expected.append(RemoteResourceFingerprint(
-                            relativePath: relativePath,
+                        let fingerprint = RemoteResourceFingerprint(
+                            relativePath: matchedRemotePath,
                             byteCount: localDigest.byteCount,
                             sha256: localDigest.sha256
-                        ))
-                        actualByPath[relativePath] = RemoteResourceFingerprint(
-                            relativePath: relativePath,
-                            byteCount: remoteDigest.byteCount,
-                            sha256: remoteDigest.sha256
                         )
-                        if remoteDigest.byteCount != localDigest.byteCount || remoteDigest.sha256 != localDigest.sha256 {
-                            allMatched = false
-                        }
+                        expected.append(fingerprint)
+                        actualByPath[matchedRemotePath] = fingerprint
                     }
 
                     let isBackedUp = allMatched

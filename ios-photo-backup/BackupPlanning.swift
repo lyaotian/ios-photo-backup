@@ -33,10 +33,8 @@ enum BackupPlanning {
 
     nonisolated static func relativeDirectory(for date: Date?) -> String {
         guard let date else { return "UnknownDate" }
-        let year = DateFormatter()
-        year.dateFormat = "yyyy"
-        let month = DateFormatter()
-        month.dateFormat = "yyyy-MM"
+        let year = stableDateFormatter(format: "yyyy")
+        let month = stableDateFormatter(format: "yyyy-MM")
         return "\(year.string(from: date))/\(month.string(from: date))"
     }
 
@@ -63,9 +61,39 @@ enum BackupPlanning {
 
     nonisolated private static func datePrefix(_ date: Date?) -> String {
         guard let date else { return "UnknownDate" }
-        let formatter = DateFormatter()
-        formatter.dateFormat = "yyyyMMdd_HHmmss"
+        let formatter = stableDateFormatter(format: "yyyyMMdd_HHmmss")
         return formatter.string(from: date)
+    }
+
+    nonisolated static func assetFileNameSuffix(_ fileName: String, localIdentifier: String) -> String? {
+        let digest = identifierDigest(localIdentifier)
+        guard let range = fileName.range(of: digest),
+              range.lowerBound > fileName.startIndex,
+              fileName[fileName.index(before: range.lowerBound)] == "_" else {
+            return nil
+        }
+        return String(fileName[range.lowerBound...])
+    }
+
+    nonisolated static func legacyDateIndependentSuffix(from fileName: String) -> String? {
+        let bytes = Array(fileName.utf8)
+        guard bytes.count > 16,
+              bytes[0..<8].allSatisfy({ (48...57).contains($0) }),
+              bytes[8] == 95,
+              bytes[9..<15].allSatisfy({ (48...57).contains($0) }),
+              bytes[15] == 95 else {
+            return nil
+        }
+        return String(fileName.dropFirst(16))
+    }
+
+    nonisolated private static func stableDateFormatter(format: String) -> DateFormatter {
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.calendar = Calendar(identifier: .gregorian)
+        formatter.timeZone = TimeZone(secondsFromGMT: 0)!
+        formatter.dateFormat = format
+        return formatter
     }
 
     nonisolated private static func identifierDigest(_ identifier: String) -> String {
