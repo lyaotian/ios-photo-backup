@@ -13,6 +13,7 @@ struct ios_photo_backupApp: App {
     var sharedModelContainer: ModelContainer = {
         let schema = Schema([
             BackupRecord.self,
+            ServerBackupState.self,
             ServerConfiguration.self,
         ])
         let modelConfiguration = ModelConfiguration(schema: schema, isStoredInMemoryOnly: false)

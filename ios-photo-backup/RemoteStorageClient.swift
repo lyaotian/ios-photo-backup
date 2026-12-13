@@ -1,4 +1,5 @@
 import Foundation
+import CryptoKit
 import Photos
 
 /// Shared contract for protocol implementations. A resource is written to a temporary
@@ -24,10 +25,74 @@ enum BackupTransferError: LocalizedError {
     }
 }
 
+/// Drops redundant PhotoKit progress notifications before they create MainActor tasks.
+nonisolated private final class ProgressUpdateThrottle: @unchecked Sendable {
+    private let lock = NSLock()
+    private let minimumInterval: TimeInterval
+    private var lastPublishedAt = 0.0
+
+    init(minimumInterval: TimeInterval = 0.15) {
+        self.minimumInterval = minimumInterval
+    }
+
+    func shouldPublish(at time: TimeInterval = ProcessInfo.processInfo.systemUptime) -> Bool {
+        lock.lock()
+        defer { lock.unlock() }
+        guard time - lastPublishedAt >= minimumInterval else { return false }
+        lastPublishedAt = time
+        return true
+    }
+}
+
 /// Streams PhotoKit resources in bounded chunks; it never stages a full asset in memory.
 actor PhotoResourceStreamer {
     private let manager = PHAssetResourceManager.default()
     private let chunkSize = 2 * 1024 * 1024
+
+    func digest(
+        _ resource: PHAssetResource,
+        allowICloudDownload: Bool,
+        progress: @escaping @MainActor @Sendable (Double) -> Void = { _ in }
+    ) async throws -> FileContentDigest {
+        let options = PHAssetResourceRequestOptions()
+        options.isNetworkAccessAllowed = allowICloudDownload
+        let progressThrottle = ProgressUpdateThrottle()
+        options.progressHandler = { value in
+            guard progressThrottle.shouldPublish() else { return }
+            Task { @MainActor in progress(value) }
+        }
+
+        let consumedChunk = DispatchSemaphore(value: 0)
+        let chunks = AsyncThrowingStream<Data, Error>(bufferingPolicy: .bufferingOldest(1)) { continuation in
+            continuation.onTermination = { _ in consumedChunk.signal() }
+            _ = manager.requestData(for: resource, options: options, dataReceivedHandler: { data in
+                switch continuation.yield(data) {
+                case .enqueued:
+                    consumedChunk.wait()
+                case .dropped:
+                    continuation.finish(throwing: BackupTransferError.resourceReadFailed("校验读取速度异常，请重试。"))
+                case .terminated:
+                    break
+                @unknown default:
+                    continuation.finish(throwing: BackupTransferError.resourceReadFailed("校验资源流状态异常。"))
+                }
+            }, completionHandler: { error in
+                if let error { continuation.finish(throwing: BackupTransferError.resourceReadFailed(error.localizedDescription)) }
+                else { continuation.finish() }
+            })
+        }
+
+        var hasher = SHA256()
+        var byteCount: Int64 = 0
+        for try await data in chunks {
+            try Task.checkCancellation()
+            hasher.update(data: data)
+            byteCount += Int64(data.count)
+            consumedChunk.signal()
+        }
+        let sha256 = hasher.finalize().map { String(format: "%02x", $0) }.joined()
+        return FileContentDigest(byteCount: byteCount, sha256: sha256)
+    }
 
     func stream(_ resource: PHAssetResource, to client: RemoteStorageClient, path: String, allowICloudDownload: Bool, pauseGate: BackupPauseGate,
                 progress: @escaping @MainActor @Sendable (Double) -> Void = { _ in },
@@ -36,13 +101,16 @@ actor PhotoResourceStreamer {
         try await client.beginFile(at: temporaryPath)
         let options = PHAssetResourceRequestOptions()
         options.isNetworkAccessAllowed = allowICloudDownload
+        let progressThrottle = ProgressUpdateThrottle()
         options.progressHandler = { value in
+            guard progressThrottle.shouldPublish() else { return }
             Task { @MainActor in progress(value) }
         }
 
         do {
             let consumedChunk = DispatchSemaphore(value: 0)
             let chunks = AsyncThrowingStream<Data, Error>(bufferingPolicy: .bufferingOldest(1)) { continuation in
+                continuation.onTermination = { _ in consumedChunk.signal() }
                 _ = manager.requestData(for: resource, options: options, dataReceivedHandler: { data in
                     switch continuation.yield(data) {
                     case .enqueued:
@@ -61,6 +129,8 @@ actor PhotoResourceStreamer {
                 })
             }
             var buffer = Data()
+            var pendingProgressBytes = 0
+            var lastProgressUpdateAt = ProcessInfo.processInfo.systemUptime
             for try await data in chunks {
                 await pauseGate.waitUntilResumed()
                 buffer.append(data)
@@ -68,8 +138,14 @@ actor PhotoResourceStreamer {
                     do { try await client.write(buffer, to: temporaryPath) }
                     catch { consumedChunk.signal(); throw error }
                     consumedChunk.signal()
-                    await bytesSent(buffer.count)
+                    pendingProgressBytes += buffer.count
                     buffer = Data()
+                    let now = ProcessInfo.processInfo.systemUptime
+                    if now - lastProgressUpdateAt >= 0.15 {
+                        await bytesSent(pendingProgressBytes)
+                        pendingProgressBytes = 0
+                        lastProgressUpdateAt = now
+                    }
                 } else {
                     // Acknowledge each callback so the PhotoKit producer only stays one chunk ahead.
                     consumedChunk.signal()
@@ -77,8 +153,9 @@ actor PhotoResourceStreamer {
             }
             if !buffer.isEmpty {
                 try await client.write(buffer, to: temporaryPath)
-                await bytesSent(buffer.count)
+                pendingProgressBytes += buffer.count
             }
+            if pendingProgressBytes > 0 { await bytesSent(pendingProgressBytes) }
             try await client.finishFile(at: temporaryPath, renamingTo: path)
         } catch {
             try? await client.removeFile(at: temporaryPath)

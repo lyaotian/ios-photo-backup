@@ -58,4 +58,47 @@ struct BackupPlanningTests {
         #expect(names == ["UnknownDate_ABCD_photooriginal_1.jpeg", "UnknownDate_ABCD_adjustmentdata_2.jpeg"])
         #expect(Set(names).count == names.count)
     }
+
+    @Test @MainActor func queueForDestinationIncludesAssetsBackedUpElsewhere() {
+        let records = [
+            BackupRecord(localIdentifier: "on-this-server", mediaType: 1, creationDate: nil),
+            BackupRecord(localIdentifier: "on-another-server", mediaType: 1, creationDate: nil, status: .completed),
+            BackupRecord(localIdentifier: "deleted", mediaType: 1, creationDate: nil, status: .deletedLocally),
+        ]
+
+        let queue = BackupPlanning.queue(records, backedUpIdentifiers: ["on-this-server"])
+        #expect(queue.map(\.localIdentifier) == ["on-another-server"])
+    }
+
+    @Test func remoteVerificationRequiresEveryResourceHashToMatch() {
+        let photo = RemoteResourceFingerprint(relativePath: "2024/2024-01/photo.heic", byteCount: 12, sha256: "photo-hash")
+        let pairedVideo = RemoteResourceFingerprint(relativePath: "2024/2024-01/photo.mov", byteCount: 30, sha256: "video-hash")
+        let exactFiles = [photo.relativePath: photo, pairedVideo.relativePath: pairedVideo]
+
+        #expect(RemoteBackupReconciliation.filesMatch(expected: [photo, pairedVideo], actualByPath: exactFiles))
+        #expect(!RemoteBackupReconciliation.filesMatch(expected: [photo, pairedVideo], actualByPath: [photo.relativePath: photo]))
+        #expect(!RemoteBackupReconciliation.filesMatch(
+            expected: [photo],
+            actualByPath: [photo.relativePath: RemoteResourceFingerprint(relativePath: photo.relativePath, byteCount: 12, sha256: "different-hash")]
+        ))
+        #expect(!RemoteBackupReconciliation.filesMatch(expected: [], actualByPath: [:]))
+    }
+
+    @Test func changingRemoteDirectoryChangesDestinationFingerprint() {
+        let original = RemoteBackupReconciliation.destinationFingerprint(host: "PC.local", port: 22, username: "backup", basePath: "Photos/2024")
+        let normalizedSame = RemoteBackupReconciliation.destinationFingerprint(host: "pc.local", port: 22, username: "backup", basePath: "/Photos/2024/")
+        let differentDirectory = RemoteBackupReconciliation.destinationFingerprint(host: "pc.local", port: 22, username: "backup", basePath: "Photos/New")
+
+        #expect(original == normalizedSame)
+        #expect(original != differentDirectory)
+    }
+
+    @Test @MainActor func backupStateIdentityIncludesTheRemoteComputer() {
+        let firstComputer = ServerBackupState(serverIdentifier: "pc-one", assetIdentifier: "asset-1")
+        let secondComputer = ServerBackupState(serverIdentifier: "pc-two", assetIdentifier: "asset-1")
+        let samePair = ServerBackupState(serverIdentifier: "pc-one", assetIdentifier: "asset-1")
+
+        #expect(firstComputer.key != secondComputer.key)
+        #expect(firstComputer.key == samePair.key)
+    }
 }

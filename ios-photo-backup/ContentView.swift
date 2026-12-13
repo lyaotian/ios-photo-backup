@@ -1,4 +1,5 @@
 import SwiftUI
+import Combine
 import SwiftData
 import Photos
 import UIKit
@@ -8,6 +9,8 @@ struct ContentView: View {
     @Environment(\.modelContext) private var modelContext
     @Environment(\.scenePhase) private var scenePhase
     @StateObject private var backupCoordinator = BackupCoordinator()
+    @StateObject private var photoLibraryObserver = PhotoLibraryChangeObserver()
+    @Query private var serverBackupStates: [ServerBackupState]
     @Query(sort: \BackupRecord.creationDate) private var records: [BackupRecord]
     @Query(sort: \ServerConfiguration.name) private var servers: [ServerConfiguration]
     @AppStorage("selectedBackupServerID") private var selectedServerID = ""
@@ -17,14 +20,58 @@ struct ContentView: View {
     @State private var assetCount = 0
     @State private var videoCount = 0
     @State private var isScanning = false
+    @State private var scanAfterDatabaseActivity = false
     @State private var showingDeleteConfirmation = false
     @State private var showingDestinationPicker = false
-    @State private var showingBackupProgress = false
+    @State private var showingPowerSavingDisplay = false
     @State private var startsBackupAfterChoosing = false
+    @State private var isReconciling = false
+    @State private var reconciliationProgress = 0
+    @State private var reconciliationTotal = 0
+    @State private var reconciliationMessage: String?
+    @State private var reconciliationTask: Task<Void, Never>?
+    @State private var autoReconcileServerID: String?
     @State private var alertMessage: String?
 
-    private var completedRecords: [BackupRecord] { records.filter { $0.status == .completed } }
-    private var pendingCount: Int { max(0, assetCount - records.filter { $0.status == .completed || $0.status == .deletedLocally }.count) }
+    private var currentDestinationFingerprint: String? {
+        guard let server = selectedServer else { return nil }
+        return RemoteBackupReconciliation.destinationFingerprint(
+            host: server.host,
+            port: server.port,
+            username: server.username,
+            basePath: server.basePath
+        )
+    }
+    private var backedUpIdentifiers: Set<String> {
+        guard let server = selectedServer, let fingerprint = currentDestinationFingerprint else { return [] }
+        return Set(serverBackupStates.filter {
+            $0.serverIdentifier == server.credentialIdentifier
+                && $0.isBackedUp
+                && $0.destinationFingerprint == fingerprint
+        }.map(\.assetIdentifier))
+    }
+    private var completedRecords: [BackupRecord] {
+        records.filter { $0.status != .deletedLocally && backedUpIdentifiers.contains($0.localIdentifier) }
+    }
+    private var pendingRecords: [BackupRecord] {
+        BackupPlanning.pendingRecords(records, backedUpIdentifiers: backedUpIdentifiers)
+    }
+    private var completedBytes: Int64 {
+        guard let server = selectedServer, let fingerprint = currentDestinationFingerprint else { return 0 }
+        let identifiers = Set(completedRecords.map(\.localIdentifier))
+        return serverBackupStates.filter {
+            $0.serverIdentifier == server.credentialIdentifier
+                && $0.isBackedUp
+                && $0.destinationFingerprint == fingerprint
+                && identifiers.contains($0.assetIdentifier)
+        }.reduce(Int64(0)) { $0 + $1.totalBytes }
+    }
+    private var pendingCount: Int { pendingRecords.count }
+    private var backupButtonHint: String {
+        if backupCoordinator.isRunning { return "备份进度会显示在此页面，可随时暂停或继续。" }
+        if pendingCount == 0 { return assetCount == 0 ? "图库中没有可备份的照片或视频。" : "所有照片与视频均已备份。" }
+        return "开始前可以选择本次备份的远程电脑。"
+    }
     private var hasFullAccess: Bool { authorization == .authorized }
     private var selectedServer: ServerConfiguration? {
         servers.first(where: { $0.credentialIdentifier == selectedServerID }) ?? servers.first
@@ -52,6 +99,19 @@ struct ContentView: View {
         .onChange(of: scenePhase) { _, phase in
             if phase == .active { Task { await refreshAuthorization(); scanLibrary() } }
         }
+        .onChange(of: backupCoordinator.isRunning) { _, isRunning in
+            UIApplication.shared.isIdleTimerDisabled = isRunning && !backupCoordinator.isPaused
+            if !isRunning { runDeferredLibraryScanIfNeeded() }
+        }
+        .onChange(of: isReconciling) { _, isReconciling in
+            if !isReconciling { runDeferredLibraryScanIfNeeded() }
+        }
+        .onChange(of: backupCoordinator.isPaused) { _, isPaused in
+            UIApplication.shared.isIdleTimerDisabled = backupCoordinator.isRunning && !isPaused
+        }
+        .onChange(of: backupCoordinator.isFinished) { _, isFinished in
+            if isFinished { UIApplication.shared.isIdleTimerDisabled = false }
+        }
         .alert("清理已备份照片", isPresented: $showingDeleteConfirmation) {
             Button("取消", role: .cancel) {}
             Button("继续", role: .destructive) { deleteCompletedAssets() }
@@ -61,14 +121,31 @@ struct ContentView: View {
         .alert("提示", isPresented: Binding(get: { alertMessage != nil }, set: { if !$0 { alertMessage = nil } })) {
             Button("好", role: .cancel) { alertMessage = nil }
         } message: { Text(alertMessage ?? "") }
+        .confirmationDialog(
+            "校验远程备份？",
+            isPresented: Binding(
+                get: { autoReconcileServerID != nil },
+                set: { if !$0 { autoReconcileServerID = nil } }
+            ),
+            titleVisibility: .visible
+        ) {
+            Button("开始完整校验") {
+                guard let identifier = autoReconcileServerID else { return }
+                autoReconcileServerID = nil
+                Task { await reconcileSelectedServer(identifier: identifier) }
+            }
+            Button("稍后", role: .cancel) { autoReconcileServerID = nil }
+        } message: {
+            Text("完整校验最多会读取 \(assetCount) 项原件并检查远程文件。\(backupICloudFiles ? "已允许从 iCloud 下载原件，可能消耗较多蜂窝流量。" : "仅校验已在本机可读取的原件。")")
+        }
         .sheet(isPresented: $showingDestinationPicker) {
             destinationPicker
                 .presentationDetents([.medium, .large])
                 .presentationDragIndicator(.visible)
         }
-        .fullScreenCover(isPresented: $showingBackupProgress) {
-            BackupProgressView(coordinator: backupCoordinator) {
-                showingBackupProgress = false
+        .fullScreenCover(isPresented: $showingPowerSavingDisplay) {
+            BackupPowerSavingView(coordinator: backupCoordinator, progress: backupCoordinator.progress) {
+                showingPowerSavingDisplay = false
             }
         }
     }
@@ -87,15 +164,21 @@ struct ContentView: View {
 
                     destinationCard
 
+                    reconciliationControl
+
+                    if backupCoordinator.isRunning || backupCoordinator.isFinished {
+                        BackupStatusPanel(coordinator: backupCoordinator, progress: backupCoordinator.progress) {
+                            showingPowerSavingDisplay = true
+                        }
+                    }
+
                     VStack(alignment: .leading, spacing: 12) {
                         HStack {
                             Text("图库概览").font(.title3.bold())
-                            Spacer()
-                            if isScanning { ProgressView().controlSize(.small) }
                         }
                         HStack(spacing: 10) {
                             NavigationLink {
-                                GalleryPreviewView(backedUpIdentifiers: Set(records.filter { $0.status == .completed }.map(\.localIdentifier)))
+                                GalleryPreviewView(backedUpIdentifiers: backedUpIdentifiers)
                             } label: {
                                 BackupStatCard(title: "照片与视频", value: "\(assetCount)", detail: "浏览图库", symbol: "photo.stack", tint: .blue)
                             }
@@ -104,21 +187,21 @@ struct ContentView: View {
                         }
                         HStack(spacing: 10) {
                             BackupStatCard(title: "其中视频", value: "\(videoCount)", detail: "段视频", symbol: "video", tint: .purple)
-                            BackupStatCard(title: "已备份", value: "\(records.filter { $0.status == .completed || $0.status == .deletedLocally }.count)", detail: "项已保存", symbol: "checkmark.icloud", tint: .green)
+                            BackupStatCard(title: "已备份", value: "\(completedRecords.count)", detail: "项已保存到所选电脑", symbol: "checkmark.icloud", tint: .green)
                         }
                     }
 
                     VStack(spacing: 10) {
                         Button { beginBackupSelection() } label: {
-                            Label("开始备份", systemImage: "arrow.up.to.line")
+                            Label(backupCoordinator.isRunning ? "正在备份" : pendingCount == 0 ? "暂无待备份文件" : "开始备份", systemImage: "arrow.up.to.line")
                                 .font(.headline)
                                 .frame(maxWidth: .infinity)
                                 .padding(.vertical, 15)
                         }
                         .buttonStyle(.borderedProminent)
-                        .tint(.blue)
-                        .disabled(assetCount == 0 || isScanning)
-                        Text("开始前可以选择本次备份的远程电脑")
+                        .tint(pendingCount == 0 || backupCoordinator.isRunning || isReconciling ? .gray : .blue)
+                        .disabled(pendingCount == 0 || backupCoordinator.isRunning || isReconciling)
+                        Text(backupButtonHint)
                             .font(.footnote).foregroundStyle(.secondary)
                     }
                     .padding(.top, 2)
@@ -129,8 +212,13 @@ struct ContentView: View {
             .background(Color(uiColor: .systemGroupedBackground))
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
-                    Button { scanLibrary() } label: { Image(systemName: "arrow.clockwise") }
-                        .accessibilityLabel("刷新图库")
+                    Button {
+                        reconciliationTask = Task { await reconcileSelectedServer() }
+                    } label: {
+                        Image(systemName: "checkmark.icloud")
+                    }
+                    .accessibilityLabel("校验远程备份有效性并更新本地状态")
+                    .disabled(isScanning || isReconciling || backupCoordinator.isRunning || selectedServer == nil)
                 }
             }
         }
@@ -181,6 +269,52 @@ struct ContentView: View {
         .buttonStyle(.plain)
     }
 
+    private var reconciliationControl: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 10) {
+                Button {
+                    reconciliationTask = Task { await reconcileSelectedServer() }
+                } label: {
+                HStack(spacing: 10) {
+                    if isReconciling {
+                        ProgressView().controlSize(.small)
+                    } else {
+                        Image(systemName: "checkmark.icloud")
+                    }
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text(isReconciling ? "正在校验远程备份…" : "校验远程备份状态")
+                            .font(.subheadline.weight(.semibold))
+                        Text(isReconciling
+                             ? "正在检查第 \(reconciliationProgress) / \(reconciliationTotal) 项"
+                             : "对比所选电脑中的文件与手机原件")
+                            .font(.caption).foregroundStyle(.secondary)
+                    }
+                    Spacer()
+                    if !isReconciling { Image(systemName: "chevron.right").font(.caption.bold()).foregroundStyle(.tertiary) }
+                }
+                .padding(14)
+                .background(Color(uiColor: .secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 16))
+                .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .disabled(isReconciling || backupCoordinator.isRunning || selectedServer == nil)
+
+                if isReconciling {
+                    Button("取消") { reconciliationTask?.cancel() }
+                        .buttonStyle(.bordered)
+                        .tint(.red)
+                        .accessibilityLabel("取消远程备份校验")
+                }
+            }
+
+            if let reconciliationMessage {
+                Text(reconciliationMessage)
+                    .font(.caption).foregroundStyle(reconciliationMessage.hasPrefix("校验失败") ? .red : .secondary)
+                    .padding(.horizontal, 4)
+            }
+        }
+    }
+
     private var destinationPicker: some View {
         NavigationStack {
             List {
@@ -191,10 +325,14 @@ struct ContentView: View {
                 Section("SFTP 远程电脑") {
                     ForEach(servers) { server in
                         Button {
+                            let shouldStartBackup = startsBackupAfterChoosing
                             selectedServerID = server.credentialIdentifier
                             showingDestinationPicker = false
-                            if startsBackupAfterChoosing {
+                            startsBackupAfterChoosing = false
+                            if shouldStartBackup {
                                 Task { await startBackup(to: server) }
+                            } else {
+                                requestAutomaticReconciliation(for: server.credentialIdentifier)
                             }
                         } label: {
                             HStack(spacing: 12) {
@@ -237,6 +375,10 @@ struct ContentView: View {
     }
 
     private func beginBackupSelection() {
+        guard !isScanning, !isReconciling else {
+            alertMessage = "图库或远程校验正在更新，请稍后再开始备份。"
+            return
+        }
         guard !servers.isEmpty else {
             alertMessage = "请先在设置中添加并测试一台 SFTP 远程电脑。"
             return
@@ -245,7 +387,15 @@ struct ContentView: View {
         showingDestinationPicker = true
     }
 
+    private func requestAutomaticReconciliation(for identifier: String) {
+        autoReconcileServerID = identifier
+    }
+
     @MainActor private func startBackup(to server: ServerConfiguration) async {
+        guard !isScanning, !isReconciling else {
+            alertMessage = "图库或远程校验正在更新，请稍后再开始备份。"
+            return
+        }
         do {
             guard let password = try KeychainCredentialStore.password(account: server.credentialIdentifier),
                   !password.isEmpty else {
@@ -259,17 +409,115 @@ struct ContentView: View {
                 password: password,
                 basePath: server.basePath
             )
-            showingBackupProgress = true
+            showingPowerSavingDisplay = false
+            guard let fingerprint = currentDestinationFingerprint else { return }
             await backupCoordinator.start(
                 records: records,
+                serverBackupStates: serverBackupStates,
                 details: details,
                 destinationName: server.name,
+                serverIdentifier: server.credentialIdentifier,
+                destinationFingerprint: fingerprint,
                 allowICloudDownload: backupICloudFiles,
                 context: modelContext
             )
         } catch {
             alertMessage = "无法读取「\(server.name)」的连接密码：\(error.localizedDescription)"
         }
+    }
+
+    @MainActor private func reconcileSelectedServer(identifier: String? = nil) async {
+        let server = identifier.flatMap { id in servers.first { $0.credentialIdentifier == id } } ?? selectedServer
+        guard let server, !isReconciling, !isScanning, !backupCoordinator.isRunning else { return }
+        guard let password = try? KeychainCredentialStore.password(account: server.credentialIdentifier),
+              !password.isEmpty else {
+            reconciliationMessage = "校验失败：请先保存这台远程电脑的 SFTP 密码。"
+            return
+        }
+
+        isReconciling = true
+        reconciliationProgress = 0
+        reconciliationTotal = records.count
+        reconciliationMessage = nil
+        let details = SFTPConnectionDetails(
+            host: server.host.trimmingCharacters(in: .whitespacesAndNewlines),
+            port: server.port,
+            username: server.username.trimmingCharacters(in: .whitespacesAndNewlines),
+            password: password,
+            basePath: server.basePath
+        )
+        let service = BackupReconciliationService()
+        let client = SFTPRemoteStorageClient(details: details)
+        let recordSnapshots = records.map {
+            ReconciliationRecordSnapshot(
+                localIdentifier: $0.localIdentifier,
+                isDeletedLocally: $0.status == .deletedLocally
+            )
+        }
+        do {
+            let report = try await service.reconcile(
+                records: recordSnapshots,
+                client: client,
+                allowICloudDownload: backupICloudFiles
+            ) { current, total in
+                reconciliationProgress = current
+                reconciliationTotal = total
+            }
+            let results = report.results
+            let fingerprint = RemoteBackupReconciliation.destinationFingerprint(
+                host: details.host,
+                port: details.port,
+                username: details.username,
+                basePath: details.basePath
+            )
+            var statesByAsset = Dictionary(
+                uniqueKeysWithValues: serverBackupStates
+                    .filter { $0.serverIdentifier == server.credentialIdentifier }
+                    .map { ($0.assetIdentifier, $0) }
+            )
+            var matchedCount = 0
+            var needsBackupCount = 0
+            var unverifiableCount = 0
+            let verifiedAt = Date()
+
+            for result in results {
+                guard result.isVerifiable else {
+                    unverifiableCount += 1
+                    continue
+                }
+                let state: ServerBackupState
+                if let existing = statesByAsset[result.localIdentifier] {
+                    state = existing
+                } else {
+                    state = ServerBackupState(
+                        serverIdentifier: server.credentialIdentifier,
+                        assetIdentifier: result.localIdentifier
+                    )
+                    modelContext.insert(state)
+                    statesByAsset[result.localIdentifier] = state
+                }
+                state.isBackedUp = result.isBackedUp
+                state.totalBytes = result.totalBytes
+                state.destinationFingerprint = fingerprint
+                state.lastVerifiedAt = verifiedAt
+                if result.isBackedUp { matchedCount += 1 } else { needsBackupCount += 1 }
+            }
+            try modelContext.save()
+            let skippedSummary: String
+            if report.skippedRemotePaths.isEmpty {
+                skippedSummary = ""
+            } else {
+                let samples = report.skippedRemotePaths.prefix(3).joined(separator: "、")
+                skippedSummary = " 跳过 \(report.skippedRemotePaths.count) 个无法识别的远程条目（\(samples)）；相关项目未更改。"
+            }
+            reconciliationMessage = "校验完成：\(matchedCount) 项一致，\(needsBackupCount) 项需备份，\(unverifiableCount) 项无法校验。\(skippedSummary)"
+        } catch is CancellationError {
+            reconciliationMessage = "已取消远程备份校验，原状态未更改。"
+        } catch {
+            reconciliationMessage = "校验失败，原状态未更改：\(error.localizedDescription)"
+        }
+        isReconciling = false
+        reconciliationTask = nil
     }
 
     private var cleanupPage: some View {
@@ -279,7 +527,7 @@ struct ContentView: View {
                     Text("删除会同步影响开启 iCloud 照片的设备。请先确认远程备份完整无误。")
                         .font(.callout).foregroundStyle(.orange)
                     LabeledContent("已备份项目", value: "\(completedRecords.count) 项")
-                    LabeledContent("可释放空间", value: ByteCountFormatter.string(fromByteCount: completedRecords.reduce(0) { $0 + $1.totalBytes }, countStyle: .file))
+                    LabeledContent("可释放空间", value: ByteCountFormatter.string(fromByteCount: completedBytes, countStyle: .file))
                 }
                 Section("已备份文件") {
                     if completedRecords.isEmpty {
@@ -312,7 +560,9 @@ struct ContentView: View {
             List {
                 Section("远程电脑连接") {
                     NavigationLink {
-                        RemoteServerManagerView()
+                        RemoteServerManagerView { identifier in
+                            requestAutomaticReconciliation(for: identifier)
+                        }
                     } label: {
                         HStack {
                             Label("管理远程电脑", systemImage: "externaldrive.connected.to.line.below")
@@ -329,7 +579,9 @@ struct ContentView: View {
                 }
                 Section("图库") {
                     LabeledContent("照片权限", value: hasFullAccess ? "所有照片" : "需要完整权限")
-                    Button("重新扫描图库") { scanLibrary() }
+                    LabeledContent("图库扫描", value: isScanning ? "正在自动扫描" : "自动更新")
+                    Text("新增或删除照片、视频后，备份清单会自动同步。")
+                        .font(.footnote).foregroundStyle(.secondary)
                     Button("打开系统设置") { openSettings() }
                 }
                 Section("备份选项") {
@@ -355,59 +607,240 @@ struct ContentView: View {
     }
 
     private var permissionPage: some View {
-        VStack(spacing: 20) {
-            Image(systemName: "photo.stack").font(.system(size: 52)).foregroundStyle(.tint)
-            Text("需要访问所有照片").font(.title2.bold())
-            Text("需要所有照片读写权限才能执行全量备份与一键清理已备份文件。请在系统设置中将照片访问权限改为“完全访问”。")
-                .multilineTextAlignment(.center).foregroundStyle(.secondary)
-            Button("打开系统设置", action: openSettings).buttonStyle(.borderedProminent)
-            if authorization == .notDetermined {
-                Button("请求照片权限") { Task { await requestAuthorization() } }.buttonStyle(.bordered)
+        ZStack {
+            Color(uiColor: .systemGroupedBackground).ignoresSafeArea()
+            ScrollView {
+                VStack(spacing: 22) {
+                    Spacer(minLength: 22)
+
+                    VStack(spacing: 0) {
+                        Image(systemName: "camera.aperture")
+                            .font(.system(size: 32, weight: .medium))
+                            .foregroundStyle(.white)
+                            .frame(width: 72, height: 72)
+                            .background(
+                                LinearGradient(
+                                    colors: [Color.cyan, Color.blue, Color.indigo],
+                                    startPoint: .topLeading,
+                                    endPoint: .bottomTrailing
+                                ),
+                                in: RoundedRectangle(cornerRadius: 22, style: .continuous)
+                            )
+                            .shadow(color: .cyan.opacity(0.24), radius: 18, y: 8)
+                            .padding(.bottom, 22)
+
+                        Text("需要访问所有照片")
+                            .font(.title2.weight(.heavy))
+                            .multilineTextAlignment(.center)
+                            .padding(.bottom, 10)
+
+                        Text(permissionDescription)
+                            .font(.subheadline)
+                            .foregroundStyle(.secondary)
+                            .lineSpacing(4)
+                            .multilineTextAlignment(.center)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .padding(.bottom, 22)
+
+                        VStack(alignment: .leading, spacing: 14) {
+                            permissionReason(
+                                title: "完整图库扫描",
+                                detail: "识别所有照片与视频，正确统计待备份项目并避免重复备份。"
+                            )
+                            Divider()
+                            permissionReason(
+                                title: "安全清理已备份项目",
+                                detail: "需要照片写入权限，才能在确认后调用系统删除流程。"
+                            )
+                        }
+                        .padding(16)
+                        .background(Color(uiColor: .tertiarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 18))
+                        .overlay {
+                            RoundedRectangle(cornerRadius: 18)
+                                .stroke(Color.primary.opacity(0.06), lineWidth: 1)
+                        }
+                        .padding(.bottom, 16)
+
+                        HStack(alignment: .top, spacing: 10) {
+                            Image(systemName: "exclamationmark.triangle.fill")
+                                .foregroundStyle(.red)
+                            VStack(alignment: .leading, spacing: 4) {
+                                Text(permissionWarningTitle)
+                                    .font(.footnote.weight(.bold))
+                                    .foregroundStyle(.red)
+                                Text("选择“限制访问”会让未选中的照片无法备份或清理。请在系统权限弹窗或设置中选择“完全访问”。")
+                                    .font(.caption)
+                                    .foregroundStyle(.secondary)
+                                    .fixedSize(horizontal: false, vertical: true)
+                            }
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(14)
+                        .background(.red.opacity(0.07), in: RoundedRectangle(cornerRadius: 16))
+                        .overlay(alignment: .leading) {
+                            RoundedRectangle(cornerRadius: 2).fill(.red).frame(width: 3).padding(.vertical, 9)
+                        }
+                        .padding(.bottom, 22)
+
+                        Button(action: primaryPermissionAction) {
+                            Label(primaryPermissionTitle, systemImage: primaryPermissionSymbol)
+                                .font(.headline)
+                                .foregroundStyle(.white)
+                                .frame(maxWidth: .infinity)
+                                .padding(.vertical, 15)
+                                .background(
+                                    LinearGradient(colors: [.cyan, .blue, .indigo], startPoint: .leading, endPoint: .trailing),
+                                    in: RoundedRectangle(cornerRadius: 16, style: .continuous)
+                                )
+                        }
+                        .buttonStyle(.plain)
+
+                        if authorization != .notDetermined {
+                            Button {
+                                Task { await refreshAuthorization() }
+                            } label: {
+                                Label("重新检查权限", systemImage: "arrow.clockwise")
+                                    .font(.subheadline.weight(.semibold))
+                                    .frame(maxWidth: .infinity)
+                                    .padding(.vertical, 13)
+                            }
+                            .buttonStyle(.plain)
+                            .foregroundStyle(.secondary)
+                            .padding(.top, 4)
+                        }
+                    }
+                    .padding(22)
+                    .frame(maxWidth: 480)
+                    .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 28, style: .continuous))
+                    .overlay {
+                        RoundedRectangle(cornerRadius: 28, style: .continuous)
+                            .stroke(Color.primary.opacity(0.06), lineWidth: 1)
+                    }
+                    .shadow(color: .black.opacity(0.06), radius: 24, y: 10)
+
+                    Spacer(minLength: 22)
+                }
+                .padding(.horizontal, 18)
+                .frame(maxWidth: .infinity)
             }
         }
-        .padding(28)
+    }
+
+    private var permissionDescription: String {
+        switch authorization {
+        case .limited:
+            "当前仅允许访问部分照片。请切换到完全访问，才能完整备份图库并准确识别已备份项目。"
+        case .denied, .restricted:
+            "PhotonSync 需要照片完全访问权限，才能扫描图库并将照片与视频备份到远程电脑。"
+        default:
+            "为了完整备份手机照片与视频，并安全清理已备份项目，PhotonSync 需要照片完全访问权限。"
+        }
+    }
+
+    private var permissionWarningTitle: String {
+        authorization == .limited ? "当前是有限访问" : "请选择完全访问"
+    }
+
+    private var primaryPermissionTitle: String {
+        authorization == .notDetermined ? "继续并授权照片访问" : "打开系统设置更改权限"
+    }
+
+    private var primaryPermissionSymbol: String {
+        authorization == .notDetermined ? "photo.badge.plus" : "gearshape.fill"
+    }
+
+    @ViewBuilder
+    private func permissionReason(title: String, detail: String) -> some View {
+        HStack(alignment: .top, spacing: 11) {
+            Image(systemName: "checkmark.circle.fill")
+                .font(.subheadline.weight(.bold))
+                .foregroundStyle(.green)
+                .padding(.top, 1)
+            VStack(alignment: .leading, spacing: 3) {
+                Text(title).font(.subheadline.weight(.bold))
+                Text(detail)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+    }
+
+    private func primaryPermissionAction() {
+        if authorization == .notDetermined {
+            Task { await requestAuthorization() }
+        } else {
+            openSettings()
+        }
     }
 
     @MainActor private func refreshAuthorization() async {
         authorization = PHPhotoLibrary.authorizationStatus(for: .readWrite)
-        if authorization == .notDetermined { await requestAuthorization() }
+        if authorization == .authorized {
+            photoLibraryObserver.start { scanLibrary() }
+        } else {
+            photoLibraryObserver.stop()
+        }
     }
 
     @MainActor private func requestAuthorization() async {
         authorization = await PHPhotoLibrary.requestAuthorization(for: .readWrite)
-        if authorization == .authorized { scanLibrary() }
+        if authorization == .authorized {
+            photoLibraryObserver.start { scanLibrary() }
+            scanLibrary()
+        }
     }
 
     private func scanLibrary() {
         guard authorization == .authorized else { return }
+        guard !backupCoordinator.isRunning, !isReconciling else {
+            scanAfterDatabaseActivity = true
+            return
+        }
+        guard !isScanning else {
+            scanAfterDatabaseActivity = true
+            return
+        }
         isScanning = true
         Task {
             let scanResult = await Task.detached(priority: .userInitiated) {
-            let options = PHFetchOptions()
-            options.sortDescriptors = [NSSortDescriptor(key: "creationDate", ascending: true)]
-            let assets = PHAsset.fetchAssets(with: options)
-            var photos = 0
-            var videos = 0
-            var discovered: [(String, Int, Date?)] = []
-            assets.enumerateObjects { asset, _, _ in
-                guard asset.mediaType == .video || asset.mediaType == .image else { return }
-                if asset.mediaType == .video { videos += 1 } else { photos += 1 }
-                discovered.append((asset.localIdentifier, asset.mediaType.rawValue, asset.creationDate))
-            }
+                let assets = PHAsset.fetchAssets(with: PHFetchOptions())
+                var photos = 0
+                var videos = 0
+                var discovered: [DiscoveredPhotoAsset] = []
+                discovered.reserveCapacity(assets.count)
+                assets.enumerateObjects { asset, _, _ in
+                    guard asset.mediaType == .video || asset.mediaType == .image else { return }
+                    if asset.mediaType == .video { videos += 1 } else { photos += 1 }
+                    discovered.append(DiscoveredPhotoAsset(
+                        localIdentifier: asset.localIdentifier,
+                        mediaType: asset.mediaType.rawValue,
+                        creationDate: asset.creationDate
+                    ))
+                }
                 return (photos, videos, discovered)
             }.value
-            await MainActor.run {
-                assetCount = scanResult.0 + scanResult.1
-                videoCount = scanResult.1
-                let existing = (try? modelContext.fetch(FetchDescriptor<BackupRecord>())) ?? []
-                let known = Set(existing.map(\.localIdentifier))
-                for (identifier, mediaType, date) in scanResult.2 where !known.contains(identifier) {
-                    modelContext.insert(BackupRecord(localIdentifier: identifier, mediaType: mediaType, creationDate: date))
-                }
-                try? modelContext.save()
-                isScanning = false
+
+            assetCount = scanResult.0 + scanResult.1
+            videoCount = scanResult.1
+            let libraryIndex = BackupLibraryIndex(modelContainer: modelContext.container)
+            do {
+                try await libraryIndex.synchronizeRecords(with: scanResult.2)
+            } catch {
+                alertMessage = "图库索引保存失败：\(error.localizedDescription)"
             }
+            isScanning = false
+            runDeferredLibraryScanIfNeeded()
         }
+    }
+
+    @MainActor private func runDeferredLibraryScanIfNeeded() {
+        guard scanAfterDatabaseActivity,
+              !isScanning,
+              !isReconciling,
+              !backupCoordinator.isRunning else { return }
+        scanAfterDatabaseActivity = false
+        scanLibrary()
     }
 
     private func deleteCompletedAssets() {
@@ -432,6 +865,32 @@ struct ContentView: View {
     private func openSettings() {
         guard let url = URL(string: UIApplication.openSettingsURLString) else { return }
         UIApplication.shared.open(url)
+    }
+}
+
+@MainActor
+private final class PhotoLibraryChangeObserver: NSObject, ObservableObject, PHPhotoLibraryChangeObserver {
+    @Published private var isRegistered = false
+    private var onChange: (() -> Void)?
+
+    func start(onChange: @escaping () -> Void) {
+        self.onChange = onChange
+        guard !isRegistered else { return }
+        PHPhotoLibrary.shared().register(self)
+        isRegistered = true
+    }
+
+    func stop() {
+        guard isRegistered else { return }
+        PHPhotoLibrary.shared().unregisterChangeObserver(self)
+        isRegistered = false
+        onChange = nil
+    }
+
+    nonisolated func photoLibraryDidChange(_ changeInstance: PHChange) {
+        Task { @MainActor [weak self] in
+            self?.onChange?()
+        }
     }
 }
 
@@ -615,41 +1074,101 @@ private struct ServerEditor: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            TextField("配置名称", text: $server.name)
-            TextField("主机地址（IP 或域名）", text: $server.host)
-                .textInputAutocapitalization(.never).autocorrectionDisabled()
-                .keyboardType(.URL)
-            TextField("端口", value: $server.port, format: .number).keyboardType(.numberPad)
-            TextField("目标目录", text: $server.basePath)
-                .textInputAutocapitalization(.never).autocorrectionDisabled()
-            TextField("用户名", text: $server.username)
-                .textInputAutocapitalization(.never).autocorrectionDisabled()
-            SecureField(hasLoadedPassword ? "密码（留空则保持不变）" : "SFTP 密码", text: $password)
+        Form {
+            Section {
+                TextField("例如：家里的 Mac", text: $server.name)
+                    .textContentType(.name)
+            } header: {
+                Label("电脑名称", systemImage: "desktopcomputer")
+            } footer: {
+                Text("方便你在备份时快速识别目标电脑。")
+            }
 
-            Button("保存 SFTP 配置") { saveConfiguration() }
-                .disabled(server.host.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-            Button {
-                Task { await testConnection() }
-            } label: {
-                if isTesting {
-                    HStack { ProgressView(); Text("正在测试连接…") }
+            Section {
+                TextField("IP 地址或域名", text: $server.host)
+                    .textInputAutocapitalization(.never).autocorrectionDisabled()
+                    .keyboardType(.URL)
+                TextField("22", value: $server.port, format: .number)
+                    .keyboardType(.numberPad)
+                TextField("SFTP 用户名", text: $server.username)
+                    .textInputAutocapitalization(.never).autocorrectionDisabled()
+                SecureField(hasLoadedPassword ? "留空以保留已保存密码" : "SFTP 登录密码", text: $password)
+                    .textContentType(.password)
+            } header: {
+                Label("SFTP 登录信息", systemImage: "lock.shield")
+            } footer: {
+                Text("密码会安全保存在 iPhone 钥匙串中。默认端口为 22。")
+            }
+
+            Section {
+                TextField("例如：iPhoneBackup", text: $server.basePath)
+                    .textInputAutocapitalization(.never).autocorrectionDisabled()
+            } header: {
+                Label("备份目录", systemImage: "folder")
+            } footer: {
+                Text("相对于 SFTP 用户主目录；留空则使用主目录。测试连接会验证此目录的读写权限。")
+            }
+
+            Section {
+                if let connectionResult {
+                    Label {
+                        Text(connectionResult)
+                            .font(.footnote)
+                            .textSelection(.enabled)
+                    } icon: {
+                        Image(systemName: isPositiveResult(connectionResult) ? "checkmark.circle.fill" : "xmark.circle.fill")
+                            .foregroundStyle(isPositiveResult(connectionResult) ? .green : .red)
+                    }
                 } else {
-                    Label("测试连接与目录读写", systemImage: "network")
+                    Label("测试会验证登录、目录创建、文件读写和删除。", systemImage: "checkmark.shield")
+                        .font(.footnote).foregroundStyle(.secondary)
                 }
+            } header: {
+                Label("连接测试", systemImage: "network")
             }
-            .disabled(isTesting || server.host.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+        }
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            HStack(spacing: 12) {
+                Button {
+                    Task { await testConnection() }
+                } label: {
+                    if isTesting {
+                        HStack(spacing: 8) { ProgressView(); Text("正在测试") }
+                            .frame(maxWidth: .infinity)
+                    } else {
+                        Label("测试连接", systemImage: "network")
+                            .frame(maxWidth: .infinity)
+                    }
+                }
+                .buttonStyle(.bordered)
+                .disabled(isTesting || !canTestConnection)
 
-            if let connectionResult {
-                Text(connectionResult)
-                    .font(.footnote)
-                    .foregroundStyle(connectionResult.hasPrefix("连接成功") ? .green : .red)
-                    .textSelection(.enabled)
+                Button(action: saveConfiguration) {
+                    Label("保存", systemImage: "checkmark")
+                        .frame(maxWidth: .infinity)
+                }
+                .buttonStyle(.borderedProminent)
+                .disabled(isTesting || !canSaveConfiguration)
             }
-            Text("端口默认 22。测试会在目标目录创建一个临时文件、回读校验后删除。")
-                .font(.caption).foregroundStyle(.secondary)
+            .padding(.horizontal, 16)
+            .padding(.top, 10)
+            .padding(.bottom, 8)
+            .background(.bar)
         }
         .task { loadSavedPassword() }
+    }
+
+    private var hasHostAndUsername: Bool {
+        !server.host.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+            && !server.username.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+    }
+
+    private var canTestConnection: Bool {
+        hasHostAndUsername && !password.isEmpty
+    }
+
+    private var canSaveConfiguration: Bool {
+        hasHostAndUsername && (!isNew || !password.isEmpty)
     }
 
     private func loadSavedPassword() {
@@ -672,7 +1191,7 @@ private struct ServerEditor: View {
                 isNewConfiguration = false
             }
             try modelContext.save()
-            connectionResult = "配置已安全保存。"
+            connectionResult = "配置已保存到本机。"
             onSaved?()
         } catch {
             connectionResult = "保存失败：\(error.localizedDescription)"
@@ -683,14 +1202,6 @@ private struct ServerEditor: View {
         isTesting = true
         connectionResult = nil
         do {
-            if !password.isEmpty {
-                try KeychainCredentialStore.save(password: password, account: server.credentialIdentifier)
-            }
-            if isNew {
-                onCreate?(server)
-                isNewConfiguration = false
-            }
-            try modelContext.save()
             let secret = password.isEmpty
                 ? try KeychainCredentialStore.password(account: server.credentialIdentifier)
                 : password
@@ -707,6 +1218,10 @@ private struct ServerEditor: View {
             connectionResult = "连接失败：\(error.localizedDescription)"
         }
         isTesting = false
+    }
+
+    private func isPositiveResult(_ value: String) -> Bool {
+        value.hasPrefix("连接成功") || value.hasPrefix("配置已保存")
     }
 }
 
@@ -736,161 +1251,157 @@ private struct BackupStatCard: View {
     }
 }
 
-private struct BackupProgressView: View {
+private struct BackupStatusPanel: View {
     @ObservedObject var coordinator: BackupCoordinator
-    let onClose: () -> Void
-    @State private var showingPowerSavingDisplay = false
+    @ObservedObject var progress: BackupProgressState
+    let onShowPowerSaving: () -> Void
 
-    private var processedCount: Int { coordinator.finishedCount + coordinator.failedCount }
-    private var progressPercent: Int { Int(coordinator.overallProgress * 100) }
-    private var remainingCount: Int {
-        let itemInProgress = coordinator.isRunning && !coordinator.currentItem.isEmpty ? 1 : 0
-        return max(0, coordinator.totalCount - processedCount - itemInProgress)
-    }
+    private var processedCount: Int { progress.finishedCount + progress.failedCount }
+    private var progressPercent: Int { Int(progress.overallProgress * 100) }
+    private var remainingCount: Int { max(0, progress.totalCount - processedCount - (coordinator.isRunning && !progress.currentItem.isEmpty ? 1 : 0)) }
 
     var body: some View {
-        Group {
-            if showingPowerSavingDisplay {
-                powerSavingDisplay
-            } else {
-                uploadDetails
-            }
-        }
-        .interactiveDismissDisabled(!coordinator.isFinished)
-        .onAppear { UIApplication.shared.isIdleTimerDisabled = !coordinator.isPaused && !coordinator.isFinished }
-        .onChange(of: coordinator.isPaused) { _, isPaused in
-            UIApplication.shared.isIdleTimerDisabled = !isPaused && !coordinator.isFinished
-        }
-        .onChange(of: coordinator.isFinished) { _, isFinished in
-            if isFinished { UIApplication.shared.isIdleTimerDisabled = false }
-        }
-        .onDisappear { UIApplication.shared.isIdleTimerDisabled = false }
-    }
-
-    private var uploadDetails: some View {
-        NavigationStack {
-            ScrollView {
-                VStack(alignment: .leading, spacing: 16) {
-                    HStack(spacing: 13) {
-                        Image(systemName: coordinator.isFinished ? "checkmark.circle.fill" : "arrow.up.circle.fill")
-                            .font(.system(size: 30))
-                            .foregroundStyle(coordinator.isFinished && coordinator.failedCount == 0 ? .green : .blue)
-                        VStack(alignment: .leading, spacing: 4) {
-                            Text(coordinator.phase).font(.headline)
-                            Text("\(coordinator.destinationName) · \(coordinator.destinationAddress)")
-                                .font(.caption).foregroundStyle(.secondary).lineLimit(1)
+        VStack(alignment: .leading, spacing: 16) {
+            HStack(spacing: 12) {
+                Image(systemName: statusSymbol)
+                    .font(.title2.weight(.semibold))
+                    .foregroundStyle(statusTint)
+                    .frame(width: 46, height: 46)
+                    .background(statusTint.opacity(0.12), in: RoundedRectangle(cornerRadius: 14))
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(progress.phase).font(.headline)
+                    Text("\(progress.destinationName) · \(progress.destinationAddress)")
+                        .font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                }
+                Spacer(minLength: 2)
+                if coordinator.isRunning {
+                    Button {
+                        Task {
+                            if coordinator.isPaused { await coordinator.resumeSync() }
+                            else { await coordinator.pauseSync() }
                         }
+                    } label: {
+                        Label(coordinator.isPaused ? "继续" : "暂停", systemImage: coordinator.isPaused ? "play.fill" : "pause.fill")
+                            .labelStyle(.titleAndIcon)
+                            .font(.subheadline.weight(.semibold))
+                    }
+                    .buttonStyle(.bordered)
+                    .tint(coordinator.isPaused ? .green : .orange)
+                }
+            }
+
+            VStack(alignment: .leading, spacing: 9) {
+                HStack(alignment: .firstTextBaseline) {
+                    Text("整体进度").font(.subheadline.weight(.semibold))
+                    Spacer()
+                    Text("\(progressPercent)%").font(.title3.bold().monospacedDigit()).foregroundStyle(.blue)
+                }
+                ProgressView(value: progress.overallProgress).tint(.blue)
+                    .scaleEffect(x: 1, y: 1.4, anchor: .center).padding(.vertical, 3)
+                HStack {
+                    Text("已处理 \(processedCount) / \(progress.totalCount) 项")
+                    Spacer()
+                    Text("剩余 \(remainingCount) 项")
+                }
+                .font(.caption).foregroundStyle(.secondary)
+            }
+
+            Divider()
+
+            HStack(spacing: 11) {
+                Image(systemName: progress.currentItem.contains("视频") ? "video.fill" : "photo.fill")
+                    .font(.title3).foregroundStyle(.blue)
+                    .frame(width: 40, height: 40)
+                    .background(.blue.opacity(0.1), in: RoundedRectangle(cornerRadius: 12))
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(progress.currentItem.isEmpty ? (coordinator.isFinished ? "备份任务已结束" : "正在准备照片与视频…") : progress.currentItem)
+                        .font(.subheadline.weight(.medium)).lineLimit(2)
+                    if !progress.currentResource.isEmpty {
+                        Text(progress.currentResource).font(.caption2.monospaced()).foregroundStyle(.secondary)
+                            .lineLimit(1).truncationMode(.middle)
+                    }
+                }
+                Spacer(minLength: 0)
+            }
+
+            if coordinator.isPaused {
+                Label("已暂停；继续后将从当前文件接着传", systemImage: "pause.circle.fill")
+                    .font(.caption).foregroundStyle(.orange)
+            } else if progress.phase == "正在从 iCloud 拉取原图" {
+                VStack(alignment: .leading, spacing: 6) {
+                    ProgressView(value: progress.currentResourceProgress).tint(.orange)
+                    HStack {
+                        Text("正在从 iCloud 获取原图")
                         Spacer()
-                        if !coordinator.isFinished { ProgressView() }
+                        Text("\(Int(progress.currentResourceProgress * 100))%").monospacedDigit()
                     }
-                    .padding(16)
-                    .background(Color(uiColor: .secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 18))
-
-                    VStack(alignment: .leading, spacing: 12) {
-                        HStack(alignment: .firstTextBaseline) {
-                            Text("备份进度").font(.title3.bold())
-                            Spacer()
-                            Text("\(progressPercent)%").font(.title2.bold().monospacedDigit()).foregroundStyle(.blue)
-                        }
-                        ProgressView(value: coordinator.overallProgress)
-                            .tint(.blue).scaleEffect(x: 1, y: 1.7, anchor: .center).padding(.vertical, 5)
-                        HStack {
-                            Label("已处理 \(processedCount) 项", systemImage: "checkmark.circle")
-                            Spacer()
-                            Text("共 \(coordinator.totalCount) 项")
-                        }
-                        .font(.caption).foregroundStyle(.secondary)
-                    }
-                    .padding(18)
-                    .background(Color(uiColor: .secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 18))
-
-                    VStack(alignment: .leading, spacing: 13) {
-                        Label("当前项目", systemImage: "photo.on.rectangle.angled")
-                            .font(.subheadline.weight(.semibold)).foregroundStyle(.secondary)
-                        HStack(spacing: 12) {
-                            Image(systemName: coordinator.currentItem.contains("视频") ? "video.fill" : "photo.fill")
-                                .font(.title3).foregroundStyle(.blue)
-                                .frame(width: 44, height: 44)
-                                .background(.blue.opacity(0.1), in: RoundedRectangle(cornerRadius: 13))
-                            VStack(alignment: .leading, spacing: 4) {
-                                Text(coordinator.currentItem.isEmpty ? (coordinator.isFinished ? "本次备份已结束" : "正在准备照片与视频…") : coordinator.currentItem)
-                                    .font(.subheadline.weight(.medium)).lineLimit(2)
-                                if !coordinator.currentResource.isEmpty {
-                                    Text(coordinator.currentResource).font(.caption2.monospaced()).foregroundStyle(.secondary)
-                                        .lineLimit(1).truncationMode(.middle)
-                                }
-                            }
-                            Spacer(minLength: 0)
-                        }
-                        if coordinator.phase == "正在从 iCloud 拉取原图" {
-                            ProgressView(value: coordinator.currentResourceProgress).tint(.orange)
-                            HStack {
-                                Text("正在从 iCloud 获取原图")
-                                Spacer()
-                                Text("\(Int(coordinator.currentResourceProgress * 100))%").monospacedDigit()
-                            }
-                            .font(.caption).foregroundStyle(.secondary)
-                        } else if coordinator.phase == "正在上传至远程电脑" {
-                            ProgressView().tint(.blue)
-                            Text("正在将资源传输到远程电脑").font(.caption).foregroundStyle(.secondary)
-                        } else if coordinator.isPaused {
-                            Label("已暂停；继续后会从当前文件接着传", systemImage: "pause.circle")
-                                .font(.caption).foregroundStyle(.orange)
-                        }
-                    }
-                    .padding(18)
-                    .background(Color(uiColor: .secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 18))
-
-                    HStack(spacing: 10) {
-                        detailMetric(title: "已上传", value: ByteCountFormatter.string(fromByteCount: coordinator.bytesSent, countStyle: .file), symbol: "arrow.up.circle.fill", tint: .blue)
-                        detailMetric(title: "上传速度", value: ByteCountFormatter.string(fromByteCount: coordinator.speedBytesPerSecond, countStyle: .file) + "/秒", symbol: "speedometer", tint: .purple)
-                        detailMetric(title: "待处理", value: "\(remainingCount)", symbol: "clock.fill", tint: .orange)
-                    }
-
-                    if coordinator.failedCount > 0 {
-                        Label("有 \(coordinator.failedCount) 项上传失败，可稍后重试", systemImage: "exclamationmark.triangle.fill")
-                            .font(.footnote).foregroundStyle(.orange).frame(maxWidth: .infinity, alignment: .leading)
-                            .padding(14).background(.orange.opacity(0.1), in: RoundedRectangle(cornerRadius: 14))
-                    }
-                    if let errorMessage = coordinator.errorMessage {
-                        Text(errorMessage).font(.footnote).foregroundStyle(.red)
-                    }
+                    .font(.caption).foregroundStyle(.secondary)
                 }
-                .padding(18).padding(.bottom, 12)
+            } else if progress.phase == "正在上传至远程电脑" {
+                Label("正在向远程电脑传输文件", systemImage: "arrow.up.to.line.compact")
+                    .font(.caption).foregroundStyle(.secondary)
             }
-            .background(Color(uiColor: .systemGroupedBackground))
-            .navigationTitle("照片备份")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .topBarLeading) {
-                    Button { withAnimation(.easeInOut(duration: 0.2)) { showingPowerSavingDisplay = true } } label: {
-                        Label("省电显示", systemImage: "moon.zzz")
-                    }
-                    .disabled(coordinator.isFinished)
+
+            HStack(spacing: 0) {
+                metric(title: "已上传", value: ByteCountFormatter.string(fromByteCount: progress.bytesSent, countStyle: .file), symbol: "arrow.up.circle.fill", tint: .blue)
+                metric(title: "实时速度", value: ByteCountFormatter.string(fromByteCount: progress.speedBytesPerSecond, countStyle: .file) + "/秒", symbol: "speedometer", tint: .purple)
+                metric(title: "失败", value: "\(progress.failedCount)", symbol: "exclamationmark.circle.fill", tint: progress.failedCount > 0 ? .orange : .secondary)
+            }
+            .padding(.vertical, 11)
+            .background(Color(uiColor: .tertiarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 14))
+
+            if let errorMessage = progress.errorMessage {
+                Label(errorMessage, systemImage: "exclamationmark.triangle.fill")
+                    .font(.footnote).foregroundStyle(.red)
+            }
+
+            if coordinator.isRunning {
+                Button(action: onShowPowerSaving) {
+                    Label("切换到 OLED 省电显示", systemImage: "moon.zzz")
+                        .font(.footnote.weight(.medium))
                 }
-                ToolbarItem(placement: .topBarTrailing) {
-                    if coordinator.isRunning {
-                        Button {
-                            Task {
-                                if coordinator.isPaused { await coordinator.resumeSync() }
-                                else { await coordinator.pauseSync() }
-                            }
-                        } label: {
-                            Label(coordinator.isPaused ? "继续" : "暂停", systemImage: coordinator.isPaused ? "play.fill" : "pause.fill")
-                        }
-                    } else if coordinator.isFinished {
-                        Button("完成", action: onClose)
-                    }
-                }
+                .buttonStyle(.plain)
+                .foregroundStyle(.secondary)
             }
         }
+        .padding(18)
+        .background(Color(uiColor: .secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 22))
     }
 
-    private var powerSavingDisplay: some View {
+    private var statusSymbol: String {
+        if coordinator.isPaused { return "pause.circle.fill" }
+        if coordinator.isFinished { return progress.failedCount == 0 ? "checkmark.circle.fill" : "exclamationmark.circle.fill" }
+        return "arrow.up.circle.fill"
+    }
+
+    private var statusTint: Color {
+        if coordinator.isPaused { return .orange }
+        if coordinator.isFinished { return progress.failedCount == 0 ? .green : .orange }
+        return .blue
+    }
+
+    private func metric(title: String, value: String, symbol: String, tint: Color) -> some View {
+        VStack(spacing: 6) {
+            Image(systemName: symbol).font(.caption).foregroundStyle(tint)
+            Text(value).font(.caption.weight(.semibold).monospacedDigit()).lineLimit(1).minimumScaleFactor(0.75)
+            Text(title).font(.caption2).foregroundStyle(.secondary)
+        }
+        .frame(maxWidth: .infinity)
+    }
+}
+
+private struct BackupPowerSavingView: View {
+    @ObservedObject var coordinator: BackupCoordinator
+    @ObservedObject var progress: BackupProgressState
+    let onClose: () -> Void
+
+    private var processedCount: Int { progress.finishedCount + progress.failedCount }
+
+    var body: some View {
         VStack(spacing: 0) {
             HStack {
-                Button { withAnimation(.easeInOut(duration: 0.2)) { showingPowerSavingDisplay = false } } label: {
-                    Label("上传详情", systemImage: "chevron.left")
+                Button(action: onClose) {
+                    Label("返回备份页", systemImage: "chevron.left")
                         .font(.subheadline.weight(.medium)).foregroundStyle(.white.opacity(0.75))
                 }
                 Spacer()
@@ -902,40 +1413,29 @@ private struct BackupProgressView: View {
                         }
                     } label: {
                         Label(coordinator.isPaused ? "继续" : "暂停", systemImage: coordinator.isPaused ? "play.fill" : "pause.fill")
-                            .font(.subheadline.weight(.medium)).foregroundStyle(.mint)
+                            .foregroundStyle(.mint)
                     }
-                } else if coordinator.isFinished {
-                    Button("完成", action: onClose).foregroundStyle(.mint)
                 }
             }
             .padding(.horizontal, 22).padding(.top, 18)
+
             Spacer()
-            Image(systemName: coordinator.isFinished ? "checkmark.circle.fill" : "arrow.up.circle")
+            Image(systemName: coordinator.isPaused ? "pause.circle" : coordinator.isFinished ? "checkmark.circle.fill" : "arrow.up.circle")
                 .font(.system(size: 44, weight: .light)).foregroundStyle(.mint.opacity(0.9))
-            Text(coordinator.phase).font(.title3.weight(.medium)).foregroundStyle(.white).padding(.top, 14)
-            Text("\(processedCount) / \(coordinator.totalCount) 项 · \(progressPercent)%")
+            Text(progress.phase).font(.title3.weight(.medium)).foregroundStyle(.white).padding(.top, 14)
+            Text("\(processedCount) / \(progress.totalCount) 项 · \(Int(progress.overallProgress * 100))%")
                 .font(.subheadline.monospacedDigit()).foregroundStyle(.white.opacity(0.65)).padding(.top, 8)
-            ProgressView(value: coordinator.overallProgress).tint(.mint).padding(.horizontal, 54).padding(.top, 22)
-            Text("已上传 \(ByteCountFormatter.string(fromByteCount: coordinator.bytesSent, countStyle: .file))")
+            ProgressView(value: progress.overallProgress).tint(.mint).padding(.horizontal, 54).padding(.top, 22)
+            Text("已上传 \(ByteCountFormatter.string(fromByteCount: progress.bytesSent, countStyle: .file))")
                 .font(.caption.monospacedDigit()).foregroundStyle(.white.opacity(0.48)).padding(.top, 18)
             Spacer()
-            Text("OLED 省电显示 · 轻触「上传详情」返回")
+            Text("OLED 省电显示")
                 .font(.caption2).foregroundStyle(.white.opacity(0.3)).padding(.bottom, 30)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(Color.black.ignoresSafeArea())
         .preferredColorScheme(.dark)
-    }
-
-    private func detailMetric(title: String, value: String, symbol: String, tint: Color) -> some View {
-        VStack(alignment: .leading, spacing: 10) {
-            Image(systemName: symbol).font(.subheadline).foregroundStyle(tint)
-            Text(value).font(.footnote.weight(.semibold).monospacedDigit()).lineLimit(1).minimumScaleFactor(0.75)
-            Text(title).font(.caption2).foregroundStyle(.secondary)
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(14)
-        .background(Color(uiColor: .secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 16))
+        .interactiveDismissDisabled(coordinator.isRunning)
     }
 }
 
@@ -944,6 +1444,7 @@ private struct RemoteServerManagerView: View {
     @Query(sort: \ServerConfiguration.name) private var servers: [ServerConfiguration]
     @AppStorage("selectedBackupServerID") private var selectedServerID = ""
     @State private var showingAddServer = false
+    let onDestinationChanged: (String) -> Void
 
     var body: some View {
         List {
@@ -962,7 +1463,9 @@ private struct RemoteServerManagerView: View {
                     ForEach(servers) { server in
                         HStack(spacing: 10) {
                             NavigationLink {
-                                ServerConfigurationForm(server: server)
+                                ServerConfigurationForm(server: server, onSaved: {
+                                    onDestinationChanged(server.credentialIdentifier)
+                                })
                             } label: {
                                 VStack(alignment: .leading, spacing: 4) {
                                     HStack(spacing: 7) {
@@ -983,7 +1486,9 @@ private struct RemoteServerManagerView: View {
                                 .padding(.vertical, 5)
                             }
                             Button {
+                                let changed = selectedServerID != server.credentialIdentifier
                                 selectedServerID = server.credentialIdentifier
+                                if changed { onDestinationChanged(server.credentialIdentifier) }
                             } label: {
                                 Image(systemName: selectedServerID == server.credentialIdentifier ? "checkmark.circle.fill" : "circle")
                                     .font(.title3)
@@ -1026,6 +1531,7 @@ private struct RemoteServerManagerView: View {
                     selectedServerID = server.credentialIdentifier
                 }, onSaved: {
                     showingAddServer = false
+                    onDestinationChanged(selectedServerID)
                 })
             }
         }
@@ -1054,17 +1560,9 @@ private struct ServerConfigurationForm: View {
     }
 
     var body: some View {
-        Form {
-            Section {
-                ServerEditor(server: server, onCreate: onCreate) {
-                    onSaved?()
-                    dismiss()
-                }
-            } header: {
-                Text("SFTP 连接信息")
-            } footer: {
-                Text("保存后可测试 SSH 登录及目标目录读写。新建连接会安全保存在本机。")
-            }
+        ServerEditor(server: server, onCreate: onCreate) {
+            onSaved?()
+            dismiss()
         }
         .navigationTitle(server == nil ? "添加远程电脑" : "编辑远程电脑")
         .navigationBarTitleDisplayMode(.inline)

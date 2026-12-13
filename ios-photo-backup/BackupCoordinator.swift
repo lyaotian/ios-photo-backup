@@ -5,23 +5,33 @@ import SwiftData
 import UniformTypeIdentifiers
 
 @MainActor
+final class BackupProgressState: ObservableObject {
+    @Published fileprivate(set) var phase = "等待上传"
+    @Published fileprivate(set) var currentItem = ""
+    @Published fileprivate(set) var currentResource = ""
+    @Published fileprivate(set) var totalCount = 0
+    @Published fileprivate(set) var finishedCount = 0
+    @Published fileprivate(set) var failedCount = 0
+    @Published fileprivate(set) var currentResourceProgress = 0.0
+    @Published fileprivate(set) var bytesSent: Int64 = 0
+    fileprivate(set) var currentAssetBytes: Int64 = 0
+    @Published fileprivate(set) var speedBytesPerSecond: Int64 = 0
+    @Published fileprivate(set) var destinationName = ""
+    @Published fileprivate(set) var destinationAddress = ""
+    @Published fileprivate(set) var errorMessage: String?
+
+    var overallProgress: Double {
+        guard totalCount > 0 else { return 0 }
+        return min(1, Double(finishedCount + failedCount) / Double(totalCount))
+    }
+}
+
+@MainActor
 final class BackupCoordinator: ObservableObject {
     @Published private(set) var isRunning = false
     @Published private(set) var isPaused = false
     @Published private(set) var isFinished = false
-    @Published private(set) var phase = "等待上传"
-    @Published private(set) var currentItem = ""
-    @Published private(set) var currentResource = ""
-    @Published private(set) var totalCount = 0
-    @Published private(set) var finishedCount = 0
-    @Published private(set) var failedCount = 0
-    @Published private(set) var currentResourceProgress = 0.0
-    @Published private(set) var bytesSent: Int64 = 0
-    @Published private(set) var currentAssetBytes: Int64 = 0
-    @Published private(set) var speedBytesPerSecond: Int64 = 0
-    @Published private(set) var destinationName = ""
-    @Published private(set) var destinationAddress = ""
-    @Published private(set) var errorMessage: String?
+    let progress = BackupProgressState()
 
     private let streamer = PhotoResourceStreamer()
     private let photoLibrary = PHAssetResourceManager.default()
@@ -30,16 +40,23 @@ final class BackupCoordinator: ObservableObject {
     private var lastSpeedSampleAt = Date()
     private var lastSpeedSampleBytes: Int64 = 0
 
-    var overallProgress: Double {
-        guard totalCount > 0 else { return 0 }
-        return min(1, Double(finishedCount + failedCount) / Double(totalCount))
+    private enum UploadOutcome {
+        case completed(bytes: Int64)
+        case failed(message: String)
+    }
+
+    private struct PendingRecordUpdate {
+        let record: BackupRecord
+        let serverBackupState: ServerBackupState
+        let insertStateOnSuccess: Bool
+        let outcome: UploadOutcome
     }
 
     func pauseSync() async {
         guard isRunning, !isPaused else { return }
         isPaused = true
-        phaseBeforePause = phase
-        phase = "同步已暂停"
+        phaseBeforePause = progress.phase
+        progress.phase = "同步已暂停"
         await pauseGate.pause()
     }
 
@@ -47,48 +64,93 @@ final class BackupCoordinator: ObservableObject {
         guard isRunning, isPaused else { return }
         await pauseGate.resume()
         isPaused = false
-        phase = phaseBeforePause
+        progress.phase = phaseBeforePause
     }
 
     func start(
         records: [BackupRecord],
+        serverBackupStates: [ServerBackupState],
         details: SFTPConnectionDetails,
         destinationName: String,
+        serverIdentifier: String,
+        destinationFingerprint: String,
         allowICloudDownload: Bool,
         context: ModelContext
     ) async {
         guard !isRunning else { return }
         reset()
         isRunning = true
-        self.destinationName = destinationName
-        destinationAddress = "\(details.host):\(details.port)"
-        let queue = BackupPlanning.queue(records)
-        totalCount = queue.count
+        progress.destinationName = destinationName
+        progress.destinationAddress = "\(details.host):\(details.port)"
+        let verifiedIdentifiers = Set(serverBackupStates
+            .filter { $0.serverIdentifier == serverIdentifier && $0.isBackedUp && $0.destinationFingerprint == destinationFingerprint }
+            .map(\.assetIdentifier))
+        let queue = BackupPlanning.queue(records, backedUpIdentifiers: verifiedIdentifiers)
+        progress.totalCount = queue.count
         guard !queue.isEmpty else {
-            phase = "没有待备份项目"
+            progress.phase = "没有待备份项目"
             isRunning = false
             isFinished = true
             return
         }
 
         let client = SFTPRemoteStorageClient(details: details)
+        var statesByAsset = Dictionary(
+            uniqueKeysWithValues: serverBackupStates
+                .filter { $0.serverIdentifier == serverIdentifier }
+                .map { ($0.assetIdentifier, $0) }
+        )
+        var pendingRecordUpdates: [PendingRecordUpdate] = []
         do {
-            phase = "正在连接远程电脑"
+            progress.phase = "正在连接远程电脑"
             try await client.connect()
-            phase = "等待上传"
+            progress.phase = "等待上传"
             for record in queue {
                 await pauseGate.waitUntilResumed()
                 try Task.checkCancellation()
-                try await upload(record, using: client, allowICloudDownload: allowICloudDownload, context: context)
+                let state: ServerBackupState
+                let insertStateOnSuccess: Bool
+                if let existing = statesByAsset[record.localIdentifier] {
+                    state = existing
+                    insertStateOnSuccess = false
+                } else {
+                    state = ServerBackupState(serverIdentifier: serverIdentifier, assetIdentifier: record.localIdentifier)
+                    statesByAsset[record.localIdentifier] = state
+                    insertStateOnSuccess = true
+                }
+                let outcome = try await upload(
+                    record,
+                    serverBackupState: state,
+                    using: client,
+                    allowICloudDownload: allowICloudDownload
+                )
+                switch outcome {
+                case .completed:
+                    progress.finishedCount += 1
+                case .failed:
+                    progress.failedCount += 1
+                }
+                pendingRecordUpdates.append(PendingRecordUpdate(
+                    record: record,
+                    serverBackupState: state,
+                    insertStateOnSuccess: insertStateOnSuccess,
+                    outcome: outcome
+                ))
+                if pendingRecordUpdates.count >= 20 {
+                    apply(pendingRecordUpdates, destinationFingerprint: destinationFingerprint, context: context)
+                    pendingRecordUpdates.removeAll(keepingCapacity: true)
+                    try? context.save()
+                }
             }
-            phase = failedCount == 0 ? "备份完成" : "备份完成，部分项目失败"
-            try? context.save()
+            progress.phase = progress.failedCount == 0 ? "备份完成" : "备份完成，部分项目失败"
         } catch is CancellationError {
-            phase = "备份已停止"
+            progress.phase = "备份已停止"
         } catch {
-            errorMessage = error.localizedDescription
-            phase = "连接失败"
+            progress.errorMessage = error.localizedDescription
+            progress.phase = "连接失败"
         }
+        apply(pendingRecordUpdates, destinationFingerprint: destinationFingerprint, context: context)
+        try? context.save()
         await client.disconnect()
         isRunning = false
         isFinished = true
@@ -96,27 +158,25 @@ final class BackupCoordinator: ObservableObject {
 
     private func upload(
         _ record: BackupRecord,
+        serverBackupState: ServerBackupState,
         using client: SFTPRemoteStorageClient,
-        allowICloudDownload: Bool,
-        context: ModelContext
-    ) async throws {
-        record.status = .uploading
-        record.errorMessage = nil
-        record.totalBytes = 0
-        currentAssetBytes = 0
-        currentResourceProgress = 0
-        try? context.save()
+        allowICloudDownload: Bool
+    ) async throws -> UploadOutcome {
+        progress.currentAssetBytes = 0
+        progress.currentResourceProgress = 0
 
-        let fetch = PHAsset.fetchAssets(withLocalIdentifiers: [record.localIdentifier], options: nil)
-        guard let asset = fetch.firstObject else {
-            markFailed(record, message: "照片已不在系统图库中。", context: context)
-            return
+        let fetchOptions = PHFetchOptions()
+        if #available(iOS 27.0, *) {
+            fetchOptions.prefetchAssetExtendedMetadata = true
         }
-        currentItem = displayName(for: asset)
+        let fetch = PHAsset.fetchAssets(withLocalIdentifiers: [record.localIdentifier], options: fetchOptions)
+        guard let asset = fetch.firstObject else {
+            return .failed(message: "照片已不在系统图库中。")
+        }
+        progress.currentItem = displayName(for: asset)
         let resources = PHAssetResource.assetResources(for: asset)
         guard !resources.isEmpty else {
-            markFailed(record, message: "没有可读取的照片资源。", context: context)
-            return
+            return .failed(message: "没有可读取的照片资源。")
         }
 
         do {
@@ -134,9 +194,9 @@ final class BackupCoordinator: ObservableObject {
             for (index, resource) in resources.enumerated() {
                 await pauseGate.waitUntilResumed()
                 try Task.checkCancellation()
-                currentResource = names[index]
-                currentResourceProgress = 0
-                phase = "正在准备资源"
+                progress.currentResource = names[index]
+                progress.currentResourceProgress = 0
+                progress.phase = "正在准备资源"
                 let filePath = append(names[index], to: folder)
                 try await streamer.stream(
                     resource,
@@ -146,66 +206,79 @@ final class BackupCoordinator: ObservableObject {
                     pauseGate: pauseGate,
                     progress: { [weak self] value in
                         guard let self else { return }
-                        if !self.isPaused { self.phase = "正在从 iCloud 拉取原图" }
-                        self.currentResourceProgress = value
+                        if !self.isPaused {
+                            self.progress.phase = allowICloudDownload
+                                ? "正在从 iCloud 拉取原图"
+                                : "正在读取照片原件"
+                        }
+                        self.progress.currentResourceProgress = value
                     },
                     bytesSent: { [weak self] count in
                         guard let self else { return }
-                        if !self.isPaused { self.phase = "正在上传至远程电脑" }
-                        self.bytesSent += Int64(count)
-                        self.currentAssetBytes += Int64(count)
+                        if !self.isPaused { self.progress.phase = "正在上传至远程电脑" }
+                        self.progress.bytesSent += Int64(count)
+                        self.progress.currentAssetBytes += Int64(count)
                         self.updateSpeed()
                     }
                 )
             }
-            record.status = .completed
-            record.backedUpAt = Date()
-            record.totalBytes = currentAssetBytes
-            record.errorMessage = nil
-            finishedCount += 1
-            currentResource = ""
-            currentResourceProgress = 1
-            try? context.save()
+            progress.currentResource = ""
+            progress.currentResourceProgress = 1
+            return .completed(bytes: progress.currentAssetBytes)
         } catch is CancellationError {
             record.status = .pending
             record.errorMessage = "备份已停止。"
-            try? context.save()
             throw CancellationError()
         } catch {
             let message = allowICloudDownload
                 ? error.localizedDescription
                 : "\(error.localizedDescription) 若原件仅存储在 iCloud，请在设置中开启「备份 iCloud 文件」后重试。"
-            markFailed(record, message: message, context: context)
+            return .failed(message: message)
         }
     }
 
-    private func markFailed(_ record: BackupRecord, message: String, context: ModelContext) {
-        record.status = .failed
-        record.errorMessage = message
-        failedCount += 1
-        currentResource = ""
-        try? context.save()
+    private func apply(
+        _ updates: [PendingRecordUpdate],
+        destinationFingerprint: String,
+        context: ModelContext
+    ) {
+        let verifiedAt = Date()
+        for update in updates {
+            switch update.outcome {
+            case .completed(let bytes):
+                update.record.status = .completed
+                update.record.backedUpAt = verifiedAt
+                update.record.totalBytes = bytes
+                update.record.errorMessage = nil
+                if update.insertStateOnSuccess { context.insert(update.serverBackupState) }
+                update.serverBackupState.isBackedUp = true
+                update.serverBackupState.totalBytes = bytes
+                update.serverBackupState.destinationFingerprint = destinationFingerprint
+                update.serverBackupState.lastVerifiedAt = verifiedAt
+            case .failed(let message):
+                update.record.status = .failed
+                update.record.errorMessage = message
+            }
+        }
     }
 
     private func updateSpeed() {
         let now = Date()
         let elapsed = now.timeIntervalSince(lastSpeedSampleAt)
         guard elapsed >= 0.5 else { return }
-        speedBytesPerSecond = Int64(Double(bytesSent - lastSpeedSampleBytes) / elapsed)
+        progress.speedBytesPerSecond = Int64(Double(progress.bytesSent - lastSpeedSampleBytes) / elapsed)
         lastSpeedSampleAt = now
-        lastSpeedSampleBytes = bytesSent
+        lastSpeedSampleBytes = progress.bytesSent
     }
 
     private func fileExtension(for resource: PHAssetResource) -> String {
-        let filename: String
-        if #available(iOS 27.0, *) {
-            filename = resource.filename ?? ""
+        let preferredExtension: String?
+        if #available(iOS 26.0, *) {
+            preferredExtension = resource.contentType.preferredFilenameExtension
         } else {
-            filename = resource.originalFilename
+            preferredExtension = UTType(resource.uniformTypeIdentifier)?.preferredFilenameExtension
         }
-        let original = (filename as NSString).pathExtension
-        if !original.isEmpty { return original.lowercased() }
-        return UTType(resource.uniformTypeIdentifier)?.preferredFilenameExtension?.lowercased() ?? "dat"
+        return preferredExtension?.lowercased() ?? "dat"
     }
 
     private func resourceTypeName(_ type: PHAssetResourceType) -> String {
@@ -226,17 +299,19 @@ final class BackupCoordinator: ObservableObject {
         isFinished = false
         isPaused = false
         pauseGate = BackupPauseGate()
-        phase = "等待上传"
-        currentItem = ""
-        currentResource = ""
-        totalCount = 0
-        finishedCount = 0
-        failedCount = 0
-        currentResourceProgress = 0
-        bytesSent = 0
-        currentAssetBytes = 0
-        speedBytesPerSecond = 0
-        errorMessage = nil
+        progress.phase = "等待上传"
+        progress.currentItem = ""
+        progress.currentResource = ""
+        progress.totalCount = 0
+        progress.finishedCount = 0
+        progress.failedCount = 0
+        progress.currentResourceProgress = 0
+        progress.bytesSent = 0
+        progress.currentAssetBytes = 0
+        progress.speedBytesPerSecond = 0
+        progress.errorMessage = nil
+        progress.destinationName = ""
+        progress.destinationAddress = ""
         lastSpeedSampleAt = Date()
         lastSpeedSampleBytes = 0
     }
