@@ -18,6 +18,7 @@ actor SFTPRemoteStorageClient: RemoteStorageClient {
     private var ssh: SSHClient?
     private var sftp: SFTPClient?
     private var files: [String: SFTPFile] = [:]
+    private var fileWriteOffsets: [String: UInt64] = [:]
     private var remoteRoot = ""
 
     init(details: SFTPConnectionDetails) {
@@ -112,17 +113,21 @@ actor SFTPRemoteStorageClient: RemoteStorageClient {
         guard let sftp else { throw SFTPStorageError.notConnected }
         let file = try await sftp.openFile(filePath: path, flags: [.write, .create, .truncate])
         files[path] = file
+        fileWriteOffsets[path] = 0
     }
 
     func write(_ data: Data, to path: String) async throws {
         guard let file = files[path] else { throw SFTPStorageError.fileNotOpen }
-        try await file.write(ByteBuffer(bytes: data))
+        let offset = fileWriteOffsets[path, default: 0]
+        fileWriteOffsets[path] = offset + UInt64(data.count)
+        try await file.write(ByteBuffer(bytes: data), at: offset)
     }
 
     func finishFile(at temporaryPath: String, renamingTo finalPath: String) async throws {
         guard let sftp, let file = files.removeValue(forKey: temporaryPath) else {
             throw SFTPStorageError.fileNotOpen
         }
+        fileWriteOffsets.removeValue(forKey: temporaryPath)
         try await file.close()
         // A failed response can follow a successful server-side rename; never delete the destination to retry.
         try await sftp.rename(at: temporaryPath, to: finalPath)
@@ -131,12 +136,14 @@ actor SFTPRemoteStorageClient: RemoteStorageClient {
     func removeFile(at path: String) async throws {
         guard let sftp else { throw SFTPStorageError.notConnected }
         if let file = files.removeValue(forKey: path) { try? await file.close() }
+        fileWriteOffsets.removeValue(forKey: path)
         try await sftp.remove(at: path)
     }
 
     func disconnect() async {
         for file in files.values { try? await file.close() }
         files.removeAll()
+        fileWriteOffsets.removeAll()
         if let sftp { try? await sftp.close() }
         if let ssh { try? await ssh.close() }
         sftp = nil
