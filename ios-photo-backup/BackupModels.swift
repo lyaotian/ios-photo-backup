@@ -5,6 +5,40 @@ enum BackupStatus: String, Codable {
     case pending, uploading, completed, deletedLocally, failed
 }
 
+enum BackupPhase: Equatable {
+    case idle
+    case noPendingItems
+    case connecting
+    case waitingToUpload
+    case preparingResource
+    case fetchingFromICloud
+    case readingLocalAsset
+    case uploading
+    case paused
+    case stopped
+    case saveFailed
+    case connectionFailed
+    case completed(hasFailures: Bool)
+
+    var localizedDescription: String {
+        switch self {
+        case .idle:               return "等待上传"
+        case .noPendingItems:     return "没有待备份项目"
+        case .connecting:         return "正在连接远程电脑"
+        case .waitingToUpload:    return "等待上传"
+        case .preparingResource:  return "正在准备资源"
+        case .fetchingFromICloud: return "正在从 iCloud 拉取原图"
+        case .readingLocalAsset:  return "正在读取照片原件"
+        case .uploading:          return "正在上传至远程电脑"
+        case .paused:             return "同步已暂停"
+        case .stopped:            return "备份已停止"
+        case .saveFailed:         return "本地状态保存失败"
+        case .connectionFailed:   return "连接失败"
+        case .completed(let hasFailures): return hasFailures ? "备份完成，部分项目失败" : "备份完成"
+        }
+    }
+}
+
 @Model
 final class BackupRecord {
     @Attribute(.unique) var localIdentifier: String

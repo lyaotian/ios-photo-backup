@@ -2273,7 +2273,7 @@ private struct BackupStatusPanel: View {
                         Label("继续后将从当前文件接着传", systemImage: "pause.circle.fill")
                             .font(.caption)
                             .foregroundStyle(.orange)
-                    } else if progress.phase == "正在从 iCloud 拉取原图" {
+                    } else if progress.phase == .fetchingFromICloud {
                         VStack(alignment: .leading, spacing: 4) {
                             ProgressView(value: progress.currentResourceProgress)
                                 .tint(.orange)
@@ -2286,7 +2286,7 @@ private struct BackupStatusPanel: View {
                             .font(.caption)
                             .foregroundStyle(.secondary)
                         }
-                    } else if progress.phase == "正在上传至远程电脑" {
+                    } else if progress.phase == .uploading {
                         Label("正在向远程电脑传输文件", systemImage: "arrow.up.to.line.compact")
                             .font(.caption)
                             .foregroundStyle(.secondary)
@@ -2576,7 +2576,7 @@ private struct BackupPowerSavingView: View {
             VStack(spacing: 0) {
                 Image(systemName: coordinator.isPaused ? "pause.circle" : coordinator.isFinished ? "checkmark.circle" : "arrow.up.circle")
                     .font(.system(size: 44, weight: .light))
-                Text(progress.phase)
+                Text(progress.phase.localizedDescription)
                     .font(.title3.weight(.medium))
                     .lineLimit(1)
                     .minimumScaleFactor(0.75)

@@ -6,7 +6,7 @@ import UniformTypeIdentifiers
 
 @MainActor
 final class BackupProgressState: ObservableObject {
-    @Published fileprivate(set) var phase = "等待上传"
+    @Published fileprivate(set) var phase: BackupPhase = .idle
     @Published fileprivate(set) var currentItem = ""
     @Published fileprivate(set) var currentResource = ""
     @Published fileprivate(set) var totalCount = 0
@@ -40,7 +40,7 @@ final class BackupCoordinator: ObservableObject {
     private var pauseGate = BackupPauseGate()
     private var pendingRecordUpdates: [PendingRecordUpdate] = []
     private var pendingSaveContext: ModelContext?
-    private var phaseBeforePause = "等待上传"
+    private var phaseBeforePause: BackupPhase = .idle
     private var lastSpeedSampleAt = Date()
     private var lastSpeedSampleBytes: Int64 = 0
 
@@ -68,7 +68,7 @@ final class BackupCoordinator: ObservableObject {
         guard isRunning, !isPaused else { return }
         isPaused = true
         phaseBeforePause = progress.phase
-        progress.phase = "同步已暂停"
+        progress.phase = .paused
         await pauseGate.pause()
     }
 
@@ -106,7 +106,7 @@ final class BackupCoordinator: ObservableObject {
         let queue = BackupPlanning.queue(records, backedUpIdentifiers: verifiedIdentifiers)
         progress.totalCount = queue.count
         guard !queue.isEmpty else {
-            progress.phase = "没有待备份项目"
+            progress.phase = .noPendingItems
             isRunning = false
             isFinished = true
             return
@@ -120,9 +120,9 @@ final class BackupCoordinator: ObservableObject {
         )
         var transferDidFinish = false
         do {
-            progress.phase = "正在连接远程电脑"
+            progress.phase = .connecting
             try await client.connect()
-            progress.phase = "等待上传"
+            progress.phase = .waitingToUpload
             for record in queue {
                 await pauseGate.waitUntilResumed()
                 try Task.checkCancellation()
@@ -161,30 +161,30 @@ final class BackupCoordinator: ObservableObject {
             transferDidFinish = true
         } catch is CancellationError {
             isStopped = true
-            progress.phase = "备份已停止"
+            progress.phase = .stopped
         } catch let error as BackupPersistenceError {
             AppErrorLogStore.shared.record(category: "备份状态保存", error: error)
             progress.errorMessage = error.localizedDescription
-            progress.phase = "本地状态保存失败"
+            progress.phase = .saveFailed
         } catch {
             AppErrorLogStore.shared.record(category: "备份任务", error: error)
             progress.errorMessage = error.localizedDescription
-            progress.phase = "连接失败"
+            progress.phase = .connectionFailed
         }
         if !hasPendingSaveRetry {
             do {
                 try savePendingUpdates(destinationFingerprint: destinationFingerprint, context: context)
                 if transferDidFinish {
-                    progress.phase = progress.failedCount == 0 ? "备份完成" : "备份完成，部分项目失败"
+                    progress.phase = .completed(hasFailures: progress.failedCount > 0)
                 }
             } catch let error as BackupPersistenceError {
                 AppErrorLogStore.shared.record(category: "备份状态保存", error: error)
                 progress.errorMessage = error.localizedDescription
-                progress.phase = "本地状态保存失败"
+                progress.phase = .saveFailed
             } catch {
                 AppErrorLogStore.shared.record(category: "备份状态保存", error: error)
                 progress.errorMessage = error.localizedDescription
-                progress.phase = "本地状态保存失败"
+                progress.phase = .saveFailed
             }
         }
         await client.disconnect()
@@ -200,7 +200,7 @@ final class BackupCoordinator: ObservableObject {
             pendingSaveContext = nil
             hasPendingSaveRetry = false
             progress.errorMessage = nil
-            progress.phase = progress.failedCount == 0 ? "备份完成" : "备份完成，部分项目失败"
+            progress.phase = .completed(hasFailures: progress.failedCount > 0)
             return true
         } catch {
             AppErrorLogStore.shared.record(category: "重试保存备份状态", error: error)
@@ -253,7 +253,7 @@ final class BackupCoordinator: ObservableObject {
                 try Task.checkCancellation()
                 progress.currentResource = names[index]
                 progress.currentResourceProgress = 0
-                progress.phase = "正在准备资源"
+                progress.phase = .preparingResource
                 let filePath = append(names[index], to: folder)
                 try await streamer.stream(
                     resource,
@@ -265,14 +265,14 @@ final class BackupCoordinator: ObservableObject {
                         guard let self else { return }
                         if !self.isPaused {
                             self.progress.phase = allowICloudDownload
-                                ? "正在从 iCloud 拉取原图"
-                                : "正在读取照片原件"
+                                ? .fetchingFromICloud
+                                : .readingLocalAsset
                         }
                         self.progress.currentResourceProgress = value
                     },
                     bytesSent: { [weak self] count in
                         guard let self else { return }
-                        if !self.isPaused { self.progress.phase = "正在上传至远程电脑" }
+                        if !self.isPaused { self.progress.phase = .uploading }
                         self.progress.bytesSent += Int64(count)
                         self.progress.currentAssetBytes += Int64(count)
                         self.updateSpeed()
@@ -373,7 +373,7 @@ final class BackupCoordinator: ObservableObject {
         isStopped = false
         isPaused = false
         pauseGate = BackupPauseGate()
-        progress.phase = "等待上传"
+        progress.phase = .idle
         progress.currentItem = ""
         progress.currentResource = ""
         progress.totalCount = 0
