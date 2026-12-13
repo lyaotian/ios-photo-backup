@@ -23,8 +23,6 @@ struct ContentView: View {
     @State private var didLogInitialLibraryScan = false
     @State private var isScanning = false
     @State private var scanAfterDatabaseActivity = false
-    @State private var showingDeleteConfirmation = false
-    @State private var cleanupIdentifiersToDelete: [String] = []
     @State private var cleanupRefreshToken = 0
     @State private var showingDestinationPicker = false
     @State private var showingPowerSavingDisplay = false
@@ -141,12 +139,6 @@ struct ContentView: View {
         }
         .onChange(of: backupCoordinator.isFinished) { _, isFinished in
             if isFinished { UIApplication.shared.isIdleTimerDisabled = false }
-        }
-        .alert("清理已备份照片", isPresented: $showingDeleteConfirmation) {
-            Button("取消", role: .cancel) {}
-            Button("继续", role: .destructive) { deleteCompletedAssets() }
-        } message: {
-            Text("请注意：若您的设备开启了‘iCloud 照片’同步，删除本地文件将会同步移除 iCloud 云端及其他同一 Apple ID 设备上的对应照片（进入‘最近删除’保留 30 天）。请确认远程 PC 备份完整无误后再执行清理。")
         }
         .alert("提示", isPresented: Binding(get: { alertMessage != nil }, set: { if !$0 { alertMessage = nil } })) {
             Button("好", role: .cancel) { alertMessage = nil }
@@ -564,12 +556,8 @@ struct ContentView: View {
         CleanupPage(
             serverIdentifier: selectedServer?.credentialIdentifier,
             destinationFingerprint: currentDestinationFingerprint,
-            summary: dashboardSummary,
             refreshToken: cleanupRefreshToken
-        ) { identifiers in
-            cleanupIdentifiersToDelete = identifiers
-            showingDeleteConfirmation = true
-        }
+        ) { identifiers in deleteCompletedAssets(identifiers) }
     }
 
     private var settingsPage: some View {
@@ -919,8 +907,7 @@ struct ContentView: View {
         scanLibrary()
     }
 
-    private func deleteCompletedAssets() {
-        let identifiers = cleanupIdentifiersToDelete
+    private func deleteCompletedAssets(_ identifiers: [String]) {
         let result = PHAsset.fetchAssets(withLocalIdentifiers: identifiers, options: nil)
         PHPhotoLibrary.shared().performChanges {
             PHAssetChangeRequest.deleteAssets(result)
@@ -950,60 +937,280 @@ private struct CleanupPage: View {
     @Environment(\.modelContext) private var modelContext
     let serverIdentifier: String?
     let destinationFingerprint: String?
-    let summary: BackupDashboardSummary
     let refreshToken: Int
     let onDeleteRequest: ([String]) -> Void
 
     @State private var assets: [CleanupAssetSnapshot] = []
     @State private var isLoading = true
     @State private var loadError: String?
+    @State private var activeFilter: CleanupFilter = .all
+    @State private var selectedIdentifiers = Set<String>()
+    @State private var pendingIdentifiers: [String] = []
+    @State private var showingDeleteConfirmation = false
+    @State private var shouldContinueDelete = false
 
     private var loadKey: String {
         "\(serverIdentifier ?? "")|\(destinationFingerprint ?? "")|\(refreshToken)"
     }
 
+    private var availableYears: [Int] {
+        Array(Set(assets.compactMap { $0.creationDate.map { Calendar.current.component(.year, from: $0) } }))
+            .sorted(by: >)
+    }
+
+    private var filteredAssets: [CleanupAssetSnapshot] {
+        assets.filter { asset in
+            switch activeFilter {
+            case .all:
+                return true
+            case .year(let year):
+                return asset.creationDate.map { Calendar.current.component(.year, from: $0) == year } ?? false
+            case .videos:
+                return asset.mediaType == PHAssetMediaType.video.rawValue
+            case .largeFiles:
+                return asset.totalBytes >= 100 * 1024 * 1024
+            }
+        }
+    }
+
+    private var selectedAssets: [CleanupAssetSnapshot] {
+        assets.filter { selectedIdentifiers.contains($0.localIdentifier) }
+    }
+
+    private var groupedAssets: [CleanupMonthGroup] {
+        let calendar = Calendar.current
+        let grouped = Dictionary(grouping: filteredAssets) { asset -> Date? in
+            guard let date = asset.creationDate else { return nil }
+            return calendar.dateInterval(of: .month, for: date)?.start
+        }
+
+        return grouped.map { month, monthAssets in
+            let title: String
+            if let month {
+                let components = calendar.dateComponents([.year, .month], from: month)
+                title = "\(components.year ?? 0) 年 \(components.month ?? 0) 月"
+            } else {
+                title = "日期未知"
+            }
+            return CleanupMonthGroup(
+                id: month?.timeIntervalSince1970.description ?? "unknown",
+                title: title,
+                month: month,
+                assets: monthAssets.sorted {
+                    if $0.creationDate != $1.creationDate {
+                        return ($0.creationDate ?? .distantPast) > ($1.creationDate ?? .distantPast)
+                    }
+                    return $0.localIdentifier < $1.localIdentifier
+                }
+            )
+        }
+        .sorted {
+            switch ($0.month, $1.month) {
+            case let (left?, right?): return left > right
+            case (_?, nil): return true
+            case (nil, _?): return false
+            case (nil, nil): return false
+            }
+        }
+    }
+
+    private var totalBytes: Int64 {
+        assets.reduce(Int64(0)) { $0 + $1.totalBytes }
+    }
+
+    private var selectedBytes: Int64 {
+        selectedAssets.reduce(Int64(0)) { $0 + $1.totalBytes }
+    }
+
+    private var pendingBytes: Int64 {
+        let identifiers = Set(pendingIdentifiers)
+        return assets.filter { identifiers.contains($0.localIdentifier) }
+            .reduce(Int64(0)) { $0 + $1.totalBytes }
+    }
+
     var body: some View {
         NavigationStack {
-            List {
-                Section {
-                    Text("删除会同步影响开启 iCloud 照片的设备。请先确认远程备份完整无误。")
-                        .font(.callout).foregroundStyle(.orange)
-                    LabeledContent("已备份项目", value: "\(summary.completedCount) 项")
-                    LabeledContent("可释放空间", value: ByteCountFormatter.string(fromByteCount: summary.completedBytes, countStyle: .file))
+            VStack(spacing: 0) {
+                VStack(alignment: .leading, spacing: 12) {
+                    Text("清理")
+                        .font(.largeTitle.bold())
+                        .frame(maxWidth: .infinity, alignment: .leading)
+
+                    HStack(alignment: .top, spacing: 8) {
+                        Image(systemName: "exclamationmark.triangle.fill")
+                            .font(.callout)
+                            .foregroundStyle(.red)
+                        Text("开启“iCloud 照片”时，删除会同步移除云端及其他设备上的照片（“最近删除”保留 30 天）。")
+                            .font(.footnote)
+                            .foregroundStyle(.red)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                    .padding(12)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .background(Color.red.opacity(0.08), in: RoundedRectangle(cornerRadius: 10))
                 }
-                Section("已备份文件") {
-                    if isLoading {
-                        ProgressView("正在读取已备份清单…")
-                    } else if let loadError {
-                        ContentUnavailableView("无法读取备份清单", systemImage: "exclamationmark.triangle", description: Text(loadError))
-                    } else if assets.isEmpty {
-                        ContentUnavailableView("暂无可清理项目", systemImage: "checkmark.icloud", description: Text("备份成功的照片会显示在这里"))
-                    } else {
-                        ForEach(assets) { asset in
-                            HStack {
-                                Image(systemName: asset.mediaType == PHAssetMediaType.video.rawValue ? "video" : "photo")
-                                VStack(alignment: .leading) {
-                                    Text(asset.creationDate?.formatted(date: .abbreviated, time: .shortened) ?? "日期未知")
-                                    Text(asset.localIdentifier).font(.caption2).foregroundStyle(.secondary).lineLimit(1)
+                .padding(.horizontal)
+                .padding(.top, 8)
+                .padding(.bottom, 12)
+
+                if isLoading {
+                    ProgressView("正在读取已备份清单…")
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                } else if let loadError {
+                    ContentUnavailableView("无法读取备份清单", systemImage: "exclamationmark.triangle", description: Text(loadError))
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                } else if assets.isEmpty {
+                    ContentUnavailableView("暂无可清理项目", systemImage: "checkmark.icloud", description: Text("当前备份目标上尚无可清理的照片或视频。"))
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                } else {
+                    ScrollView {
+                        VStack(alignment: .leading, spacing: 12) {
+                            HStack(alignment: .firstTextBaseline, spacing: 8) {
+                                Text(ByteCountFormatter.string(fromByteCount: totalBytes, countStyle: .file))
+                                    .font(.system(size: 34, weight: .bold, design: .rounded))
+                                    .contentTransition(.numericText())
+                                Text("可释放")
+                                    .font(.subheadline)
+                                    .foregroundStyle(.secondary)
+                            }
+
+                            Text("\(assets.count.formatted()) 项已备份，仍在手机上")
+                                .font(.subheadline)
+                                .foregroundStyle(.secondary)
+
+                            ScrollView(.horizontal, showsIndicators: false) {
+                                HStack(spacing: 8) {
+                                    filterChip("全部", filter: .all)
+                                    ForEach(availableYears, id: \.self) { year in
+                                        filterChip(String(year), filter: .year(year))
+                                    }
+                                    filterChip("视频", filter: .videos)
+                                    filterChip(">100 MB", filter: .largeFiles)
+                                }
+                                .padding(.vertical, 2)
+                            }
+
+                            if filteredAssets.isEmpty {
+                                ContentUnavailableView("没有符合条件的项目", systemImage: "line.3.horizontal.decrease.circle")
+                                    .frame(maxWidth: .infinity)
+                                    .padding(.top, 32)
+                            } else {
+                                LazyVStack(alignment: .leading, spacing: 14) {
+                                    ForEach(groupedAssets) { group in
+                                        VStack(alignment: .leading, spacing: 8) {
+                                            HStack(alignment: .firstTextBaseline) {
+                                                Text(group.title).font(.headline)
+                                                Spacer()
+                                                Text("\(group.assets.count) 项 · \(ByteCountFormatter.string(fromByteCount: group.totalBytes, countStyle: .file))")
+                                                    .font(.caption)
+                                                    .foregroundStyle(.secondary)
+                                            }
+
+                                            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 2), count: 4), spacing: 2) {
+                                                ForEach(group.assets) { asset in
+                                                    CleanupAssetCell(
+                                                        asset: asset,
+                                                        isSelected: selectedIdentifiers.contains(asset.localIdentifier)
+                                                    ) {
+                                                        toggleSelection(for: asset)
+                                                    }
+                                                }
+                                            }
+                                            .padding(.horizontal, -16)
+                                        }
+                                    }
                                 }
                             }
                         }
-                    }
-                }
-                if !assets.isEmpty && loadError == nil {
-                    Section {
-                        Button("删除全部已备份照片与视频", role: .destructive) {
-                            onDeleteRequest(assets.map(\.localIdentifier))
-                        }
-                        .frame(maxWidth: .infinity)
+                        .padding(.horizontal, 16)
+                        .padding(.bottom, 16)
                     }
                 }
             }
-            .navigationTitle("已备份与清理")
+            .safeAreaInset(edge: .bottom, spacing: 0) {
+                if !assets.isEmpty && loadError == nil && !isLoading {
+                    cleanupFooter
+                }
+            }
+            .toolbar(.hidden, for: .navigationBar)
+            .sheet(isPresented: $showingDeleteConfirmation, onDismiss: {
+                guard shouldContinueDelete else { return }
+                shouldContinueDelete = false
+                onDeleteRequest(pendingIdentifiers)
+            }) {
+                CleanupDeleteConfirmationSheet(
+                    itemCount: pendingIdentifiers.count,
+                    totalBytes: pendingBytes
+                ) {
+                    shouldContinueDelete = true
+                }
+                .presentationDetents([.medium, .large])
+                .presentationDragIndicator(.visible)
+            }
         }
         .task(id: loadKey) {
             await loadAssets()
         }
+    }
+
+    private var cleanupFooter: some View {
+        VStack(spacing: 10) {
+            HStack {
+                Text("已选 \(selectedAssets.count) 项 · \(ByteCountFormatter.string(fromByteCount: selectedBytes, countStyle: .file))")
+                    .font(.subheadline)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.8)
+                Spacer()
+                Button("删除已选", role: .destructive) {
+                    requestDelete(selectedAssets.map(\.localIdentifier))
+                }
+                .disabled(selectedIdentifiers.isEmpty)
+            }
+
+            Button(role: .destructive) {
+                requestDelete(assets.map(\.localIdentifier))
+            } label: {
+                Label("一键删除全部已备份文件", systemImage: "trash")
+                    .font(.headline)
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 12)
+                    .foregroundStyle(.white)
+                    .background(Color.red, in: RoundedRectangle(cornerRadius: 12))
+            }
+            .buttonStyle(.plain)
+        }
+        .padding(.horizontal, 16)
+        .padding(.top, 10)
+        .padding(.bottom, 8)
+        .background(.regularMaterial)
+        .overlay(alignment: .top) { Divider() }
+    }
+
+    private func filterChip(_ title: String, filter: CleanupFilter) -> some View {
+        let isActive = activeFilter == filter
+        return Button {
+            activeFilter = filter
+        } label: {
+            Text(title)
+                .font(.subheadline.weight(isActive ? .semibold : .regular))
+                .padding(.horizontal, 13)
+                .frame(height: 32)
+                .background(isActive ? Color.primary : Color(uiColor: .secondarySystemGroupedBackground), in: Capsule())
+                .foregroundStyle(isActive ? Color(uiColor: .systemBackground) : Color.primary)
+        }
+        .buttonStyle(.plain)
+    }
+
+    private func toggleSelection(for asset: CleanupAssetSnapshot) {
+        if !selectedIdentifiers.insert(asset.localIdentifier).inserted {
+            selectedIdentifiers.remove(asset.localIdentifier)
+        }
+    }
+
+    private func requestDelete(_ identifiers: [String]) {
+        guard !identifiers.isEmpty else { return }
+        pendingIdentifiers = identifiers
+        showingDeleteConfirmation = true
     }
 
     @MainActor
@@ -1016,10 +1223,197 @@ private struct CleanupPage: View {
                 serverIdentifier: serverIdentifier,
                 destinationFingerprint: destinationFingerprint
             )
+            selectedIdentifiers.formIntersection(Set(assets.map(\.localIdentifier)))
         } catch {
             loadError = error.localizedDescription
         }
         isLoading = false
+    }
+}
+
+private enum CleanupFilter: Equatable {
+    case all
+    case year(Int)
+    case videos
+    case largeFiles
+}
+
+private struct CleanupMonthGroup: Identifiable {
+    let id: String
+    let title: String
+    let month: Date?
+    let assets: [CleanupAssetSnapshot]
+
+    var totalBytes: Int64 {
+        assets.reduce(Int64(0)) { $0 + $1.totalBytes }
+    }
+}
+
+private struct CleanupAssetCell: View {
+    let asset: CleanupAssetSnapshot
+    let isSelected: Bool
+    let onTap: () -> Void
+
+    var body: some View {
+        Button(action: onTap) {
+            ZStack(alignment: .bottomTrailing) {
+                CleanupThumbnail(localIdentifier: asset.localIdentifier, isVideo: asset.mediaType == PHAssetMediaType.video.rawValue)
+                    .aspectRatio(1, contentMode: .fit)
+
+                if asset.mediaType == PHAssetMediaType.video.rawValue {
+                    Image(systemName: "video.fill")
+                        .font(.caption2)
+                        .foregroundStyle(.white)
+                        .shadow(radius: 2)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
+                        .padding(6)
+                }
+
+                Image(systemName: isSelected ? "checkmark.circle.fill" : "circle")
+                    .font(.title3)
+                    .symbolRenderingMode(.palette)
+                    .foregroundStyle(isSelected ? .white : .white, isSelected ? .blue : .black.opacity(0.25))
+                    .shadow(color: .black.opacity(0.25), radius: 2)
+                    .padding(5)
+            }
+            .overlay {
+                if isSelected {
+                    Color.white.opacity(0.22)
+                }
+            }
+            .clipShape(Rectangle())
+            .accessibilityLabel(asset.mediaType == PHAssetMediaType.video.rawValue ? "视频" : "照片")
+            .accessibilityAddTraits(isSelected ? .isSelected : [])
+        }
+        .buttonStyle(.plain)
+    }
+}
+
+private struct CleanupThumbnail: View {
+    let localIdentifier: String
+    let isVideo: Bool
+
+    @State private var image: UIImage?
+    @State private var requestID: PHImageRequestID = PHInvalidImageRequestID
+    private let manager = PHCachingImageManager()
+
+    var body: some View {
+        GeometryReader { geometry in
+            Group {
+                if let image {
+                    Image(uiImage: image)
+                        .resizable()
+                        .scaledToFill()
+                } else {
+                    Rectangle()
+                        .fill(.quaternary)
+                        .overlay {
+                            Image(systemName: isVideo ? "video" : "photo")
+                                .foregroundStyle(.secondary)
+                        }
+                }
+            }
+            .frame(width: geometry.size.width, height: geometry.size.height)
+            .clipped()
+            .onAppear(perform: loadThumbnail)
+            .onDisappear {
+                if requestID != PHInvalidImageRequestID {
+                    manager.cancelImageRequest(requestID)
+                }
+            }
+        }
+        .aspectRatio(1, contentMode: .fit)
+    }
+
+    private func loadThumbnail() {
+        let result = PHAsset.fetchAssets(withLocalIdentifiers: [localIdentifier], options: nil)
+        guard let photoAsset = result.firstObject else { return }
+
+        let options = PHImageRequestOptions()
+        options.deliveryMode = .opportunistic
+        options.resizeMode = .fast
+        requestID = manager.requestImage(
+            for: photoAsset,
+            targetSize: CGSize(width: 320, height: 320),
+            contentMode: .aspectFill,
+            options: options
+        ) { result, _ in
+            guard let result else { return }
+            Task { @MainActor in image = result }
+        }
+    }
+}
+
+private struct CleanupDeleteConfirmationSheet: View {
+    @Environment(\.dismiss) private var dismiss
+    let itemCount: Int
+    let totalBytes: Int64
+    let onContinue: () -> Void
+
+    @State private var isConfirmed = false
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            Capsule()
+                .fill(Color(uiColor: .tertiaryLabel))
+                .frame(width: 36, height: 5)
+                .frame(maxWidth: .infinity)
+                .padding(.bottom, 4)
+
+            Text("删除前请确认：iCloud 中的照片也会被删除")
+                .font(.title3.bold())
+                .fixedSize(horizontal: false, vertical: true)
+
+            Text("若设备开启了“iCloud 照片”同步，删除会同步移除 iCloud 云端及同一 Apple ID 其他设备上的对应照片（进入“最近删除”保留 30 天）。")
+                .font(.subheadline)
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+
+            HStack {
+                Text("将删除")
+                Spacer()
+                Text("\(itemCount.formatted()) 项 · \(ByteCountFormatter.string(fromByteCount: totalBytes, countStyle: .file))")
+                    .fontWeight(.semibold)
+            }
+            .font(.subheadline)
+            .padding(.vertical, 4)
+
+            Button {
+                isConfirmed.toggle()
+            } label: {
+                Label(
+                    "我已确认远程 PC 上的备份完整无误",
+                    systemImage: isConfirmed ? "checkmark.square.fill" : "square"
+                )
+                .font(.subheadline)
+                .foregroundStyle(.primary)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            .buttonStyle(.plain)
+            .accessibilityAddTraits(isConfirmed ? .isSelected : [])
+
+            Button {
+                dismiss()
+                onContinue()
+            } label: {
+                Text("继续，交给系统确认")
+                    .font(.headline)
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 12)
+                    .foregroundStyle(.white)
+                    .background(isConfirmed ? Color.red : Color.gray, in: RoundedRectangle(cornerRadius: 12))
+            }
+            .buttonStyle(.plain)
+            .disabled(!isConfirmed)
+
+            Button("取消") { dismiss() }
+                .font(.subheadline)
+                .frame(maxWidth: .infinity)
+                .padding(.bottom, 4)
+        }
+        .padding(.horizontal, 20)
+        .padding(.top, 8)
+        .padding(.bottom, 12)
     }
 }
 

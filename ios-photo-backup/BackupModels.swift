@@ -109,6 +109,7 @@ struct CleanupAssetSnapshot: Identifiable, Sendable {
     let localIdentifier: String
     let mediaType: Int
     let creationDate: Date?
+    let totalBytes: Int64
 
     var id: String { localIdentifier }
 }
@@ -190,19 +191,23 @@ actor BackupLibraryIndex {
 
         let records = try modelContext.fetch(FetchDescriptor<BackupRecord>())
         let states = try fetchServerStates(serverIdentifier: serverIdentifier)
-        let backedUpIdentifiers = Set(states.compactMap { state in
-            state.isBackedUp && state.destinationFingerprint == destinationFingerprint
-                ? state.assetIdentifier
-                : nil
-        })
+        let backedUpStates = Dictionary(
+            states.compactMap { state in
+                state.isBackedUp && state.destinationFingerprint == destinationFingerprint
+                    ? (state.assetIdentifier, state.totalBytes)
+                    : nil
+            },
+            uniquingKeysWith: { _, latest in latest }
+        )
 
         return records.compactMap { record in
             guard record.status != .deletedLocally,
-                  backedUpIdentifiers.contains(record.localIdentifier) else { return nil }
+                  let totalBytes = backedUpStates[record.localIdentifier] else { return nil }
             return CleanupAssetSnapshot(
                 localIdentifier: record.localIdentifier,
                 mediaType: record.mediaType,
-                creationDate: record.creationDate
+                creationDate: record.creationDate,
+                totalBytes: totalBytes
             )
         }
     }
