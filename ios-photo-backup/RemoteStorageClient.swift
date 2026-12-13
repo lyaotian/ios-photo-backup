@@ -203,6 +203,7 @@ actor PhotoResourceStreamer {
             try await withTaskCancellationHandler {
                 for try await data in chunks {
                     await pauseGate.waitUntilResumed()
+                    try Task.checkCancellation()
                     buffer.append(data)
                     if buffer.count >= chunkSize {
                         try await client.write(buffer, to: temporaryPath)

@@ -27,12 +27,12 @@ struct ContentView: View {
     @State private var showingDestinationPicker = false
     @State private var showingPowerSavingDisplay = false
     @State private var lastUserInteractionAt = Date()
-    @State private var startsBackupAfterChoosing = false
     @State private var isReconciling = false
     @State private var reconciliationProgress = 0
     @State private var reconciliationTotal = 0
     @State private var reconciliationMessage: String?
     @State private var reconciliationTask: Task<Void, Never>?
+    @State private var backupTask: Task<Void, Never>?
     @State private var autoReconcileServerID: String?
     @State private var alertMessage: String?
     @State private var showsCompactBackupControl = false
@@ -53,7 +53,7 @@ struct ContentView: View {
         if dashboardSummary.pendingCount == 0 {
             return dashboardSummary.assetCount == 0 ? "图库中没有可备份的照片或视频。" : "所有照片与视频均已备份。"
         }
-        return "开始前可以选择本次备份的远程电脑。"
+        return "将使用当前默认备份电脑；可在设置中更换。"
     }
     private var hasFullAccess: Bool { authorization == .authorized }
     private var powerSavingIdleTimerKey: Date? {
@@ -226,6 +226,10 @@ struct ContentView: View {
                         onShowPowerSaving: {
                             lastUserInteractionAt = Date()
                             showingPowerSavingDisplay = true
+                        },
+                        onStopBackup: {
+                            backupTask?.cancel()
+                            Task { await backupCoordinator.stopSync() }
                         }
                     )
                     .background {
@@ -333,7 +337,6 @@ struct ContentView: View {
         if servers.isEmpty {
             selection = 2
         } else {
-            startsBackupAfterChoosing = false
             showingDestinationPicker = true
         }
     }
@@ -342,21 +345,15 @@ struct ContentView: View {
         NavigationStack {
             List {
                 Section {
-                    Text("请选择本次备份的目标电脑。选择会保存为下次默认目标，也可在每次备份前更改。")
+                    Text("请选择默认备份目标电脑。选择会保存为下次默认目标，也可在设置中更改。")
                         .font(.footnote).foregroundStyle(.secondary)
                 }
                 Section("SFTP 远程电脑") {
                     ForEach(servers) { server in
                         Button {
-                            let shouldStartBackup = startsBackupAfterChoosing
                             selectedServerID = server.credentialIdentifier
                             showingDestinationPicker = false
-                            startsBackupAfterChoosing = false
-                            if shouldStartBackup {
-                                Task { await startBackup(to: server) }
-                            } else {
-                                requestAutomaticReconciliation(for: server.credentialIdentifier)
-                            }
+                            requestAutomaticReconciliation(for: server.credentialIdentifier)
                         } label: {
                             HStack(spacing: 12) {
                                 Image(systemName: "externaldrive")
@@ -402,16 +399,18 @@ struct ContentView: View {
             alertMessage = "备份状态尚未保存，请先重试保存。"
             return
         }
-        guard !isScanning, !isReconciling else {
+        guard !isScanning, !isReconciling, !isLoadingDashboard else {
             alertMessage = "图库或远程校验正在更新，请稍后再开始备份。"
             return
         }
-        guard !servers.isEmpty else {
+        guard let server = selectedServer else {
             alertMessage = "请先在设置中添加并测试一台 SFTP 远程电脑。"
             return
         }
-        startsBackupAfterChoosing = true
-        showingDestinationPicker = true
+        backupTask = Task {
+            await startBackup(to: server)
+            backupTask = nil
+        }
     }
 
     private func requestAutomaticReconciliation(for identifier: String) {
@@ -2096,6 +2095,7 @@ private struct BackupStatusPanel: View {
     let onBeginBackup: () -> Void
     let onRetrySave: () -> Void
     let onShowPowerSaving: () -> Void
+    let onStopBackup: () -> Void
 
     private var processedCount: Int { progress.finishedCount + progress.failedCount }
     private var progressPercent: Int { Int(progress.overallProgress * 100) }
@@ -2159,14 +2159,25 @@ private struct BackupStatusPanel: View {
                     .buttonStyle(.borderedProminent)
                     .tint(.blue)
 
-                    Button(action: onShowPowerSaving) {
-                        Image(systemName: "moon.zzz")
-                            .font(.headline)
-                            .frame(width: 48, height: 48)
+                    if coordinator.isPaused {
+                        Button(action: onStopBackup) {
+                            Image(systemName: "stop.fill")
+                                .font(.headline)
+                                .frame(width: 48, height: 48)
+                        }
+                        .buttonStyle(.bordered)
+                        .tint(.red)
+                        .accessibilityLabel("停止备份")
+                    } else {
+                        Button(action: onShowPowerSaving) {
+                            Image(systemName: "moon.zzz")
+                                .font(.headline)
+                                .frame(width: 48, height: 48)
+                        }
+                        .buttonStyle(.bordered)
+                        .tint(.primary)
+                        .accessibilityLabel("切换到 OLED 省电显示")
                     }
-                    .buttonStyle(.bordered)
-                    .tint(.primary)
-                    .accessibilityLabel("切换到 OLED 省电显示")
                 } else if coordinator.hasPendingSaveRetry {
                     Button(action: onRetrySave) {
                         Label("重试保存状态", systemImage: "arrow.clockwise")
@@ -2303,6 +2314,7 @@ private struct BackupStatusPanel: View {
     private var statusTitle: String {
         if coordinator.isPaused { return "已暂停" }
         if coordinator.hasPendingSaveRetry { return "本地状态保存失败" }
+        if coordinator.isStopped { return "备份已停止" }
         if coordinator.isFinished { return progress.failedCount == 0 ? "备份完成" : "备份完成，部分项目失败" }
         return "正在备份"
     }
@@ -2317,6 +2329,7 @@ private struct BackupStatusPanel: View {
     private var statusSymbol: String {
         if coordinator.isPaused { return "pause.circle.fill" }
         if coordinator.hasPendingSaveRetry { return "exclamationmark.triangle.fill" }
+        if coordinator.isStopped { return "stop.circle.fill" }
         if coordinator.isFinished { return progress.failedCount == 0 ? "checkmark.circle.fill" : "exclamationmark.circle.fill" }
         return "arrow.up.circle.fill"
     }
@@ -2324,6 +2337,7 @@ private struct BackupStatusPanel: View {
     private var statusTint: Color {
         if coordinator.isPaused { return .orange }
         if coordinator.hasPendingSaveRetry { return .red }
+        if coordinator.isStopped { return .secondary }
         if coordinator.isFinished { return progress.failedCount == 0 ? .green : .orange }
         return .blue
     }

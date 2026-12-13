@@ -31,6 +31,7 @@ final class BackupCoordinator: ObservableObject {
     @Published private(set) var isRunning = false
     @Published private(set) var isPaused = false
     @Published private(set) var isFinished = false
+    @Published private(set) var isStopped = false
     @Published private(set) var hasPendingSaveRetry = false
     let progress = BackupProgressState()
 
@@ -76,6 +77,12 @@ final class BackupCoordinator: ObservableObject {
         await pauseGate.resume()
         isPaused = false
         progress.phase = phaseBeforePause
+    }
+
+    func stopSync() async {
+        guard isRunning else { return }
+        isPaused = false
+        await pauseGate.resume()
     }
 
     func start(
@@ -153,6 +160,7 @@ final class BackupCoordinator: ObservableObject {
             }
             transferDidFinish = true
         } catch is CancellationError {
+            isStopped = true
             progress.phase = "备份已停止"
         } catch let error as BackupPersistenceError {
             AppErrorLogStore.shared.record(category: "备份状态保存", error: error)
@@ -362,6 +370,7 @@ final class BackupCoordinator: ObservableObject {
 
     private func reset() {
         isFinished = false
+        isStopped = false
         isPaused = false
         pauseGate = BackupPauseGate()
         progress.phase = "等待上传"
