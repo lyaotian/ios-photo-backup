@@ -46,7 +46,8 @@ enum KeychainCredentialStore {
     struct KeychainError: LocalizedError {
         let status: OSStatus
         var errorDescription: String? {
-            SecCopyErrorMessageString(status, nil) as String? ?? "无法访问 iOS 钥匙串（错误 \(status)）"
+            SecCopyErrorMessageString(status, nil) as String?
+                ?? String(format: NSLocalizedString("keychain.error %d", comment: ""), Int32(status))
         }
     }
 }

@@ -1,0 +1,5 @@
+CFBundleDisplayName = "メモリア";
+CFBundleName = "メモリア";
+NSLocalNetworkUsageDescription = "バックアップファイルを転送するため、ローカルネットワーク上のパソコンやストレージデバイスを検出して接続します。";
+NSPhotoLibraryAddUsageDescription = "確認後に、バックアップ済みの写真やビデオを削除するために使用します。";
+NSPhotoLibraryUsageDescription = "写真やビデオをリモートコンピュータにバックアップし、確認後にバックアップ済みの項目を整理するために使用します。";

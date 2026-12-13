@@ -20,7 +20,8 @@ enum BackupTransferError: LocalizedError {
 
     var errorDescription: String? {
         switch self {
-        case .resourceReadFailed(let message): "读取照片资源失败：\(message)"
+        case .resourceReadFailed(let message):
+            String(format: NSLocalizedString("transfer.resourceReadFailed %@", comment: ""), message)
         }
     }
 }
@@ -122,11 +123,11 @@ actor PhotoResourceStreamer {
                 case .enqueued:
                     consumedChunk.wait()
                 case .dropped:
-                    continuation.finish(throwing: BackupTransferError.resourceReadFailed("校验读取速度异常，请重试。"))
+                    continuation.finish(throwing: BackupTransferError.resourceReadFailed(String(localized: "transfer.readSpeedExceeded")))
                 case .terminated:
                     break
                 @unknown default:
-                    continuation.finish(throwing: BackupTransferError.resourceReadFailed("校验资源流状态异常。"))
+                    continuation.finish(throwing: BackupTransferError.resourceReadFailed(String(localized: "transfer.resourceStreamInvalid")))
                 }
             }, completionHandler: { error in
                 if let error { continuation.finish(throwing: BackupTransferError.resourceReadFailed(error.localizedDescription)) }
@@ -185,11 +186,11 @@ actor PhotoResourceStreamer {
                         // Keep at most one pending PhotoKit chunk while the remote write completes.
                         consumedChunk.wait()
                     case .dropped:
-                        continuation.finish(throwing: BackupTransferError.resourceReadFailed("读取速度超过上传速度，请重试此项目。"))
+                        continuation.finish(throwing: BackupTransferError.resourceReadFailed(String(localized: "transfer.readTooFast")))
                     case .terminated:
                         break
                     @unknown default:
-                        continuation.finish(throwing: BackupTransferError.resourceReadFailed("照片资源流状态异常。"))
+                        continuation.finish(throwing: BackupTransferError.resourceReadFailed(String(localized: "transfer.resourceStreamInvalid")))
                     }
                 }, completionHandler: { error in
                     if let error { continuation.finish(throwing: BackupTransferError.resourceReadFailed(error.localizedDescription)) }

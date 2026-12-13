@@ -192,9 +192,10 @@ actor SFTPRemoteStorageClient: RemoteStorageClient {
 
         var errorDescription: String? {
             switch self {
-            case .notConnected: "SFTP 尚未连接。"
-            case .fileNotOpen: "SFTP 文件流未打开。"
-            case .directoryDepthExceeded(let path): "远程目录层级超过安全上限：\(path)"
+            case .notConnected: String(localized: "sftp.storage.notConnected")
+            case .fileNotOpen: String(localized: "sftp.storage.fileNotOpen")
+            case .directoryDepthExceeded(let path):
+                String(format: NSLocalizedString("sftp.storage.directoryDepthExceeded %@", comment: ""), path)
             }
         }
     }

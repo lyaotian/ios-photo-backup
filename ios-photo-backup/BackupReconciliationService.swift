@@ -162,7 +162,7 @@ actor BackupReconciliationService {
                 } catch is CancellationError {
                     throw CancellationError()
                 } catch {
-                    await AppErrorLogStore.shared.record(category: "远程备份校验项目", error: error)
+                    await AppErrorLogStore.shared.record(category: String(localized: "errorLog.category.remoteVerificationItem"), error: error)
                     results.append(AssetReconciliationResult(
                         localIdentifier: record.localIdentifier,
                         isVerifiable: false,

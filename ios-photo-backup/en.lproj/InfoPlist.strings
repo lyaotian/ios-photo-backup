@@ -1,0 +1,5 @@
+CFBundleDisplayName = "Memoria";
+CFBundleName = "Memoria";
+NSLocalNetworkUsageDescription = "Used to discover and connect to personal computers or storage devices on your local network to transfer backup files.";
+NSPhotoLibraryAddUsageDescription = "Used to delete backed-up photos and videos after you confirm.";
+NSPhotoLibraryUsageDescription = "Used to access your photos and videos to back them up to a remote computer and clean up backed-up items only after you confirm.";

@@ -22,19 +22,20 @@ enum BackupPhase: Equatable {
 
     var localizedDescription: String {
         switch self {
-        case .idle:               return "等待上传"
-        case .noPendingItems:     return "没有待备份项目"
-        case .connecting:         return "正在连接远程电脑"
-        case .waitingToUpload:    return "等待上传"
-        case .preparingResource:  return "正在准备资源"
-        case .fetchingFromICloud: return "正在从 iCloud 拉取原图"
-        case .readingLocalAsset:  return "正在读取照片原件"
-        case .uploading:          return "正在上传至远程电脑"
-        case .paused:             return "同步已暂停"
-        case .stopped:            return "备份已停止"
-        case .saveFailed:         return "本地状态保存失败"
-        case .connectionFailed:   return "连接失败"
-        case .completed(let hasFailures): return hasFailures ? "备份完成，部分项目失败" : "备份完成"
+        case .idle:               return String(localized: "phase.idle")
+        case .noPendingItems:     return String(localized: "phase.noPendingItems")
+        case .connecting:         return String(localized: "phase.connecting")
+        case .waitingToUpload:    return String(localized: "phase.waitingToUpload")
+        case .preparingResource:  return String(localized: "phase.preparingResource")
+        case .fetchingFromICloud: return String(localized: "phase.fetchingFromICloud")
+        case .readingLocalAsset:  return String(localized: "phase.readingLocalAsset")
+        case .uploading:          return String(localized: "phase.uploading")
+        case .paused:             return String(localized: "phase.paused")
+        case .stopped:            return String(localized: "phase.stopped")
+        case .saveFailed:         return String(localized: "phase.saveFailed")
+        case .connectionFailed:   return String(localized: "phase.connectionFailed")
+        case .completed(let hasFailures):
+            return String(localized: hasFailures ? "phase.completedWithFailures" : "phase.completed")
         }
     }
 }
@@ -106,7 +107,7 @@ final class ServerConfiguration {
     var isActive: Bool
     var credentialIdentifier: String
 
-    init(name: String = "我的电脑", host: String = "", port: Int = 22, basePath: String = "iPhoneBackup", username: String = "", isActive: Bool = true, credentialIdentifier: String = UUID().uuidString) {
+    init(name: String = String(localized: "serverConfig.defaultName"), host: String = "", port: Int = 22, basePath: String = "iPhoneBackup", username: String = "", isActive: Bool = true, credentialIdentifier: String = UUID().uuidString) {
         self.name = name
         self.host = host
         self.port = port

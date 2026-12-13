@@ -51,7 +51,7 @@ enum SFTPConnectionService {
                 }
                 try await sftp.close()
                 try await ssh.close()
-                return "连接成功；\(destination) 可读写。"
+                return String(format: NSLocalizedString("sftp.testSuccess %@", comment: ""), destination)
             } catch {
                 try? await sftp.close()
                 throw error
@@ -92,9 +92,9 @@ enum SFTPConnectionService {
 
         var errorDescription: String? {
             switch self {
-            case .invalidHost: "请输入有效的 SFTP 主机地址。"
-            case .missingCredentials: "请填写有效端口、用户名和密码。"
-            case .verificationFailed: "测试文件校验失败，远程目录可能无法正确读写。"
+            case .invalidHost: String(localized: "sftp.error.invalidHost")
+            case .missingCredentials: String(localized: "sftp.error.missingCredentials")
+            case .verificationFailed: String(localized: "sftp.error.verificationFailed")
             }
         }
     }

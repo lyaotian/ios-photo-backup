@@ -1,0 +1,5411 @@
+{
+  "sourceLanguage" : "zh-Hans",
+  "strings" : {
+    "…" : {
+
+    },
+    "%@:%lld · %@" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@:%2$lld · %3$@"
+          }
+        }
+      }
+    },
+    "%lld" : {
+
+    },
+    "%lld / %lld 项 · %lld%%" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld / %2$lld items · %3$lld%%"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$lld / %2$lld 项 · %3$lld%%"
+          }
+        }
+      }
+    },
+    "%lld 台" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld computers"
+          }
+        }
+      }
+    },
+    "%lld%%" : {
+
+    },
+    "22" : {
+
+    },
+    "alert.backupPrepError %@" : {
+      "comment" : "Alert: backup preparation failed. %@ = server name, error inserted by caller",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Could not prepare backup for \"%@\": "
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "无法准备「%@」的备份："
+          }
+        }
+      }
+    },
+    "alert.dashboardError %@" : {
+      "comment" : "Alert: failed to load backup stats. %@ = error description",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Failed to load backup summary: %@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "读取备份统计失败：%@"
+          }
+        }
+      }
+    },
+    "alert.deleteError %@" : {
+      "comment" : "Alert: photo deletion was not permitted or failed. %@ = error description or fallback",
+      "extractionState" : "stale",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@"
+          }
+        }
+      }
+    },
+    "alert.deletePermissionDenied" : {
+      "comment" : "Alert: deletion was denied by the system (no specific error)",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deletion was not permitted. Items remain unchanged."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "删除未获允许，项目状态保持不变。"
+          }
+        }
+      }
+    },
+    "alert.deleteRecordError %@" : {
+      "comment" : "Alert: photos deleted but local record update failed. %@ = error description",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Photos deleted, but failed to update local backup records: %@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "照片已删除，但更新本地备份记录失败：%@"
+          }
+        }
+      }
+    },
+    "alert.deleteSuccess" : {
+      "comment" : "Alert: items deleted successfully, local records updated",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deletion confirmed by system. Backup records updated."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已请求系统删除确认。已备份记录已更新。"
+          }
+        }
+      }
+    },
+    "alert.libraryScanError %@" : {
+      "comment" : "Alert: library index save failed. %@ = error description",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Failed to save library index: %@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "图库索引保存失败：%@"
+          }
+        }
+      }
+    },
+    "alert.noPassword %@" : {
+      "comment" : "Alert: SFTP password not saved. %@ = server name",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Please save the SFTP password for \"%@\" in Settings first."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "请先在设置中保存「%@」的 SFTP 密码。"
+          }
+        }
+      }
+    },
+    "alert.noServer" : {
+      "comment" : "Alert: no SFTP server configured",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Please add and test an SFTP remote computer in Settings first."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "请先在设置中添加并测试一台 SFTP 远程电脑。"
+          }
+        }
+      }
+    },
+    "alert.ok" : {
+      "comment" : "Generic OK button",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OK"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "好"
+          }
+        }
+      }
+    },
+    "alert.pendingSaveError" : {
+      "comment" : "Alert: cannot start backup because pending save hasn't been retried",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Backup state hasn't been saved yet. Please retry saving first."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "备份状态尚未保存，请先重试保存。"
+          }
+        }
+      }
+    },
+    "alert.scanningInProgress" : {
+      "comment" : "Alert: library scan or reconciliation is running",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Library scan or remote verification is in progress. Please wait before starting a backup."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "图库或远程校验正在更新，请稍后再开始备份。"
+          }
+        }
+      }
+    },
+    "alert.title" : {
+      "comment" : "Generic alert title",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Notice"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "提示"
+          }
+        }
+      }
+    },
+    "asset.displayName %@ %@" : {
+      "comment" : "Display name combining media type and date. %1$@ = type (Photo/Video), %2$@ = formatted date",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ · %2$@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ · %2$@"
+          }
+        }
+      }
+    },
+    "asset.photo" : {
+      "comment" : "Media type label for a photo",
+      "extractionState" : "stale",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Photo"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "照片"
+          }
+        }
+      }
+    },
+    "asset.unknownDate" : {
+      "comment" : "Shown when an asset has no creation date",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Unknown Date"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "日期未知"
+          }
+        }
+      }
+    },
+    "asset.video" : {
+      "comment" : "Media type label for a video",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Video"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "视频"
+          }
+        }
+      }
+    },
+    "backup.assetGone" : {
+      "comment" : "Error when asset is no longer in the photo library",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Photo is no longer in the library."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "照片已不在系统图库中。"
+          }
+        }
+      }
+    },
+    "backup.cancelledMessage" : {
+      "comment" : "Message stored on a record when its upload was cancelled mid-way",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Backup was stopped."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "备份已停止。"
+          }
+        }
+      }
+    },
+    "backup.iCloudError %@" : {
+      "comment" : "Upload error when iCloud download is allowed. %@ = error description",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@"
+          }
+        }
+      }
+    },
+    "backup.localOnlyError %@" : {
+      "comment" : "Upload error with hint about iCloud setting. %@ = error description",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ If the original is stored only in iCloud, enable 'Download iCloud Originals' in Settings and try again."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 若原件仅存储在 iCloud，请在设置中开启「备份 iCloud 文件」后重试。"
+          }
+        }
+      }
+    },
+    "backup.noResources" : {
+      "comment" : "Error when asset has no readable resources",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No readable photo resources found."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "没有可读取的照片资源。"
+          }
+        }
+      }
+    },
+    "backup.persistenceError %@" : {
+      "comment" : "Error message when local backup state save fails. %@ = underlying error description",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Failed to save local backup state: %@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "本地备份状态保存失败：%@"
+          }
+        }
+      }
+    },
+    "backup.retryPersistenceError %@" : {
+      "comment" : "Error shown when retry-save fails. %@ = underlying error",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Retry save failed: %@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "重试保存备份状态失败：%@"
+          }
+        }
+      }
+    },
+    "backupHome.footnote" : {
+      "comment" : "Footnote in backup home",
+      "extractionState" : "stale",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Keep the app in the foreground while backing up. Photos are written to your computer only — your library is not modified."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "备份时请让 App 保持在前台。照片只会写入你的电脑，不会改动系统相簿。"
+          }
+        }
+      }
+    },
+    "backupHome.hint.allDone" : {
+      "comment" : "Hint text when everything is backed up",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "All photos and videos are backed up."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "所有照片与视频均已备份。"
+          }
+        }
+      }
+    },
+    "backupHome.hint.allDoneEmpty" : {
+      "comment" : "Hint text when library is empty",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No photos or videos to back up."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "图库中没有可备份的照片或视频。"
+          }
+        }
+      }
+    },
+    "backupHome.hint.loading" : {
+      "comment" : "Hint text while dashboard is loading",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Loading backup list…"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在加载备份清单…"
+          }
+        }
+      }
+    },
+    "backupHome.hint.pendingSave" : {
+      "comment" : "Hint text when local save hasn't been retried yet",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Backup state hasn't been saved. Please retry saving before starting a new backup."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "备份状态尚未保存，请先重试保存后再开始新的备份。"
+          }
+        }
+      }
+    },
+    "backupHome.hint.ready" : {
+      "comment" : "Hint text when backup is ready to start",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Uses the current default computer. You can change it in Settings."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "将使用当前默认备份电脑；可在设置中更换。"
+          }
+        }
+      }
+    },
+    "backupHome.hint.running" : {
+      "comment" : "Hint text when backup is running",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Backup progress is shown here. You can pause or resume at any time."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "备份进度会显示在此页面，可随时暂停或继续。"
+          }
+        }
+      }
+    },
+    "backupHome.menu.changeComputer" : {
+      "comment" : "Menu item to change backup computer",
+      "extractionState" : "stale",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Change Backup Computer"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "更换备份电脑"
+          }
+        }
+      }
+    },
+    "backupHome.menu.verify" : {
+      "comment" : "Menu item to start reconciliation",
+      "extractionState" : "stale",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verify Backup Integrity"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "校验备份完整性"
+          }
+        }
+      }
+    },
+    "backupHome.navTitle" : {
+      "comment" : "Navigation title for backup home",
+      "extractionState" : "stale",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Backup"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "备份"
+          }
+        }
+      }
+    },
+    "backupHome.toolbar.inProgress" : {
+      "comment" : "Compact toolbar status: backing up",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Backing Up"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "备份中"
+          }
+        }
+      }
+    },
+    "backupHome.toolbar.pause" : {
+      "comment" : "Compact toolbar pause button label",
+      "extractionState" : "stale",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pause"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "暂停"
+          }
+        }
+      }
+    },
+    "backupHome.toolbar.pauseA11y" : {
+      "comment" : "Accessibility label for compact toolbar pause button",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pause Backup"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "暂停备份"
+          }
+        }
+      }
+    },
+    "backupHome.toolbar.paused" : {
+      "comment" : "Compact toolbar status: paused",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Paused"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已暂停"
+          }
+        }
+      }
+    },
+    "backupHome.toolbar.resume" : {
+      "comment" : "Compact toolbar resume button label",
+      "extractionState" : "stale",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Resume"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "继续"
+          }
+        }
+      }
+    },
+    "backupHome.toolbar.resumeA11y" : {
+      "comment" : "Accessibility label for compact toolbar resume button",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Resume Backup"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "继续备份"
+          }
+        }
+      }
+    },
+    "cleanup.assetCount %lld" : {
+      "comment" : "Number of assets backed up still on device. %lld = count",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld backed-up items still on device"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld 项已备份，仍在手机上"
+          }
+        }
+      }
+    },
+    "cleanup.cell.a11y.photo" : {
+      "comment" : "Accessibility label for a photo cell",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Photo"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "照片"
+          }
+        }
+      }
+    },
+    "cleanup.cell.a11y.video" : {
+      "comment" : "Accessibility label for a video cell",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Video"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "视频"
+          }
+        }
+      }
+    },
+    "cleanup.empty" : {
+      "comment" : "Empty state title",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nothing to Clean Up"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "暂无可清理项目"
+          }
+        }
+      }
+    },
+    "cleanup.empty.detail" : {
+      "comment" : "Empty state detail",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No backed-up photos or videos found on the current destination."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "当前备份目标上尚无可清理的照片或视频。"
+          }
+        }
+      }
+    },
+    "cleanup.filter.all" : {
+      "comment" : "Cleanup filter chip: all",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "All"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "全部"
+          }
+        }
+      }
+    },
+    "cleanup.filter.large" : {
+      "comment" : "Cleanup filter chip: files > 100 MB",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : ">100 MB"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : ">100 MB"
+          }
+        }
+      }
+    },
+    "cleanup.filter.videos" : {
+      "comment" : "Cleanup filter chip: videos",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Videos"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "视频"
+          }
+        }
+      }
+    },
+    "cleanup.footer.deleteAll" : {
+      "comment" : "Button: delete all backed-up items",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Delete All Backed-Up Files"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "一键删除全部已备份文件"
+          }
+        }
+      }
+    },
+    "cleanup.footer.deleteSelected" : {
+      "comment" : "Button: delete selected items",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Delete Selected"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "删除已选"
+          }
+        }
+      }
+    },
+    "cleanup.footer.selected %lld %@" : {
+      "comment" : "Footer selection status. %1$lld = count, %2$@ = size",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld selected · %2$@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已选 %1$lld 项 · %2$@"
+          }
+        }
+      }
+    },
+    "cleanup.iCloudWarning" : {
+      "comment" : "Warning about iCloud sync affecting deletion",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "With iCloud Photos enabled, deletions also remove photos from iCloud and other devices (kept in Recently Deleted for 30 days)."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "开启「iCloud 照片」时，删除会同步移除云端及其他设备上的照片（「最近删除」保留 30 天）。"
+          }
+        }
+      }
+    },
+    "cleanup.loadError" : {
+      "comment" : "Error title when cleanup list fails to load",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cannot Load Backup List"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "无法读取备份清单"
+          }
+        }
+      }
+    },
+    "cleanup.loading" : {
+      "comment" : "Loading indicator text in cleanup page",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Loading backed-up list…"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在读取已备份清单…"
+          }
+        }
+      }
+    },
+    "cleanup.monthGroup.title %lld %@" : {
+      "comment" : "Month group header. %1$lld = count, %2$@ = formatted byte size",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld items · %2$@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld 项 · %2$@"
+          }
+        }
+      }
+    },
+    "cleanup.monthGroup.unknownDate" : {
+      "comment" : "Month group title when date is unknown",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Unknown Date"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "日期未知"
+          }
+        }
+      }
+    },
+    "cleanup.navTitle" : {
+      "comment" : "Cleanup page title",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cleanup"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "清理"
+          }
+        }
+      }
+    },
+    "cleanup.noMatch" : {
+      "comment" : "Empty state when filter has no results",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No Items Match This Filter"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "没有符合条件的项目"
+          }
+        }
+      }
+    },
+    "cleanup.totalBytes %@" : {
+      "comment" : "Total bytes available to free. %@ = formatted size",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ available to free"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 可释放"
+          }
+        }
+      }
+    },
+    "deleteConfirm.body" : {
+      "comment" : "Delete confirmation sheet body",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "If iCloud Photos is enabled, deletions are synced to iCloud and to other devices on the same Apple ID (kept in Recently Deleted for 30 days)."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "若设备开启了「iCloud 照片」同步，删除会同步移除 iCloud 云端及同一 Apple ID 其他设备上的对应照片（进入「最近删除」保留 30 天）。"
+          }
+        }
+      }
+    },
+    "deleteConfirm.cancel" : {
+      "comment" : "Button: cancel delete",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cancel"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "取消"
+          }
+        }
+      }
+    },
+    "deleteConfirm.checkbox" : {
+      "comment" : "Checkbox label to confirm backup is intact",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "I have confirmed the remote PC backup is complete and intact"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "我已确认远程 PC 上的备份完整无误"
+          }
+        }
+      }
+    },
+    "deleteConfirm.proceed" : {
+      "comment" : "Button: proceed to system delete",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Continue — System Will Confirm"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "继续，交给系统确认"
+          }
+        }
+      }
+    },
+    "deleteConfirm.title" : {
+      "comment" : "Delete confirmation sheet title",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Important: iCloud Photos Will Also Be Deleted"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "删除前请确认：iCloud 中的照片也会被删除"
+          }
+        }
+      }
+    },
+    "deleteConfirm.will %lld %@" : {
+      "comment" : "Summary of what will be deleted. %1$lld = count, %2$@ = size",
+      "extractionState" : "stale",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Will delete %1$lld items · %2$@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "将删除 %1$lld 项 · %2$@"
+          }
+        }
+      }
+    },
+    "deleteConfirm.will.label" : {
+      "comment" : "Label before the item count",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Will delete"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "将删除"
+          }
+        }
+      }
+    },
+    "deleteConfirm.will.value %lld %@" : {
+      "comment" : "Value side of delete count row",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld items · %2$@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld 项 · %2$@"
+          }
+        }
+      }
+    },
+    "destinationPicker.description" : {
+      "comment" : "Description text in destination picker",
+      "extractionState" : "stale",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Select the default backup destination. Your choice is saved as the default and can be changed in Settings."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "请选择默认备份目标电脑。选择会保存为下次默认目标，也可在设置中更改。"
+          }
+        }
+      }
+    },
+    "destinationPicker.done" : {
+      "comment" : "Done button in destination picker toolbar",
+      "extractionState" : "stale",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Done"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "完成"
+          }
+        }
+      }
+    },
+    "destinationPicker.manage" : {
+      "comment" : "Button to navigate to server manager",
+      "extractionState" : "stale",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Manage or Add Computers"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "管理或添加远程电脑"
+          }
+        }
+      }
+    },
+    "destinationPicker.section.sftp" : {
+      "comment" : "Section header in destination picker",
+      "extractionState" : "stale",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "SFTP Remote Computers"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "SFTP 远程电脑"
+          }
+        }
+      }
+    },
+    "destinationPicker.title" : {
+      "comment" : "Sheet title for destination picker",
+      "extractionState" : "stale",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Select Backup Destination"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "选择备份目标"
+          }
+        }
+      }
+    },
+    "errorLog.category.appDataInitialization" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Initialize app data"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "应用数据初始化"
+          }
+        }
+      }
+    },
+    "errorLog.category.backupAsset" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Backup item"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "备份项目"
+          }
+        }
+      }
+    },
+    "errorLog.category.backupPrepare" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Prepare backup"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "备份准备"
+          }
+        }
+      }
+    },
+    "errorLog.category.backupState" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Save backup state"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "备份状态保存"
+          }
+        }
+      }
+    },
+    "errorLog.category.backupSummary" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Backup summary"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "备份统计"
+          }
+        }
+      }
+    },
+    "errorLog.category.backupTask" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Backup task"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "备份任务"
+          }
+        }
+      }
+    },
+    "errorLog.category.cleanupListLoad" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Load cleanup list"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "清理列表加载"
+          }
+        }
+      }
+    },
+    "errorLog.category.libraryBrowse" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Browse library"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "图库浏览"
+          }
+        }
+      }
+    },
+    "errorLog.category.libraryScan" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Library scan"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "图库扫描"
+          }
+        }
+      }
+    },
+    "errorLog.category.photoDeletion" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Photo deletion"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "照片删除"
+          }
+        }
+      }
+    },
+    "errorLog.category.photoDeletionRecordUpdate" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Update photo deletion records"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "照片删除记录更新"
+          }
+        }
+      }
+    },
+    "errorLog.category.remoteVerification" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Remote backup verification"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "远程备份校验"
+          }
+        }
+      }
+    },
+    "errorLog.category.remoteVerificationItem" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verify remote backup item"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "远程备份校验项目"
+          }
+        }
+      }
+    },
+    "errorLog.category.retryBackupState" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Retry saving backup state"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "重试保存备份状态"
+          }
+        }
+      }
+    },
+    "errorLog.category.serverConfigSave" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Save remote computer settings"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "远程电脑配置保存"
+          }
+        }
+      }
+    },
+    "errorLog.category.sftpConnectionTest" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "SFTP connection test"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "SFTP 连接测试"
+          }
+        }
+      }
+    },
+    "errorLog.clear" : {
+      "comment" : "Button to clear error log",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Clear"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "清除"
+          }
+        }
+      }
+    },
+    "errorLog.clearDialog.cancel" : {
+      "comment" : "Cancel button in clear dialog",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cancel"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "取消"
+          }
+        }
+      }
+    },
+    "errorLog.clearDialog.confirm" : {
+      "comment" : "Confirm button in clear dialog",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Clear Logs"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "清除日志"
+          }
+        }
+      }
+    },
+    "errorLog.clearDialog.title" : {
+      "comment" : "Confirmation dialog title for clearing logs",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Clear All Error Logs?"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "清除所有错误日志？"
+          }
+        }
+      }
+    },
+    "errorLog.clearFailed" : {
+      "comment" : "Alert title when clearing log fails",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cannot Clear Error Log"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "无法清除错误日志"
+          }
+        }
+      }
+    },
+    "errorLog.empty" : {
+      "comment" : "Error log empty state title",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No Error Logs"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "暂无错误日志"
+          }
+        }
+      }
+    },
+    "errorLog.empty.detail" : {
+      "comment" : "Error log empty state description",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "When errors occur, records are saved on this device."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "应用发生错误时，记录会保存在此设备。"
+          }
+        }
+      }
+    },
+    "errorLog.navTitle" : {
+      "comment" : "Error log navigation title",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Error Log"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "错误日志"
+          }
+        }
+      }
+    },
+    "gallery.cell.backedUp.a11y" : {
+      "comment" : "Accessibility label overlay for backed-up badge",
+      "extractionState" : "stale",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Backed Up"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已备份"
+          }
+        }
+      }
+    },
+    "gallery.cell.backedUpPhoto.a11y" : {
+      "comment" : "Accessibility label: backed-up photo",
+      "extractionState" : "stale",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Backed-up photo"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已备份的照片"
+          }
+        }
+      }
+    },
+    "gallery.cell.backedUpVideo.a11y" : {
+      "comment" : "Accessibility label: backed-up video",
+      "extractionState" : "stale",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Backed-up video"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已备份的视频"
+          }
+        }
+      }
+    },
+    "gallery.cell.pendingPhoto.a11y" : {
+      "comment" : "Accessibility label: pending photo",
+      "extractionState" : "stale",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Photo not yet backed up"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "未备份的照片"
+          }
+        }
+      }
+    },
+    "gallery.cell.pendingVideo.a11y" : {
+      "comment" : "Accessibility label: pending video",
+      "extractionState" : "stale",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Video not yet backed up"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "未备份的视频"
+          }
+        }
+      }
+    },
+    "gallery.detail.close" : {
+      "comment" : "Close button in gallery detail view",
+      "extractionState" : "stale",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Close"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "关闭"
+          }
+        }
+      }
+    },
+    "gallery.empty" : {
+      "comment" : "Gallery empty state title",
+      "extractionState" : "stale",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Library Is Empty"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "图库为空"
+          }
+        }
+      }
+    },
+    "gallery.loadError" : {
+      "comment" : "Gallery error state title",
+      "extractionState" : "stale",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cannot Load Backup Status"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "无法读取备份状态"
+          }
+        }
+      }
+    },
+    "gallery.loading" : {
+      "comment" : "Gallery loading indicator",
+      "extractionState" : "stale",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Loading photos and videos…"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在读取照片与视频…"
+          }
+        }
+      }
+    },
+    "gallery.navTitle %lld" : {
+      "comment" : "Gallery preview navigation title. %lld = count",
+      "extractionState" : "stale",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Photos & Videos (%lld)"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "照片与视频（%lld）"
+          }
+        }
+      }
+    },
+    "IP 地址或域名" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "IP address or hostname"
+          }
+        }
+      }
+    },
+    "keychain.error %d" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Could not access iOS Keychain (error %d)."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "无法访问 iOS 钥匙串（错误 %d）"
+          }
+        }
+      }
+    },
+    "launch.preparing" : {
+      "comment" : "Launch splash screen loading label",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Preparing secure backup"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在准备安全备份"
+          }
+        }
+      }
+    },
+    "launch.subtitle" : {
+      "comment" : "Launch splash screen subtitle",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your memories, safely delivered."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "让珍贵回忆，安心抵达"
+          }
+        }
+      }
+    },
+    "launch.title" : {
+      "comment" : "Launch splash screen title",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Memoria"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "メモリア"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "记忆归档"
+          }
+        }
+      }
+    },
+    "library.backedUp" : {
+      "comment" : "Legend: backed up count",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Backed Up"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已备份"
+          }
+        }
+      }
+    },
+    "library.backedUpCount %lld %lld" : {
+      "comment" : "Backed up progress label. %1$lld = completed, %2$lld = total",
+      "extractionState" : "stale",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld / %2$lld backed up"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld / %2$lld 项已备份"
+          }
+        }
+      }
+    },
+    "library.browse" : {
+      "comment" : "Link to browse the full library",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Browse Library"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "浏览图库"
+          }
+        }
+      }
+    },
+    "library.navTitle" : {
+      "comment" : "Library overview section title",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Library"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "图库"
+          }
+        }
+      }
+    },
+    "library.pending" : {
+      "comment" : "Legend: pending count",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pending"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "待备份"
+          }
+        }
+      }
+    },
+    "library.photos" : {
+      "comment" : "Row: photos",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Photos"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "照片"
+          }
+        }
+      }
+    },
+    "library.videos" : {
+      "comment" : "Row: videos",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Videos"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "视频"
+          }
+        }
+      }
+    },
+    "permission.button.openSettings" : {
+      "comment" : "Primary permission button: open settings",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Open System Settings to Change Permission"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "打开系统设置更改权限"
+          }
+        }
+      }
+    },
+    "permission.button.recheck" : {
+      "comment" : "Secondary button to re-check permission",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Re-check Permission"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "重新检查权限"
+          }
+        }
+      }
+    },
+    "permission.button.requestAccess" : {
+      "comment" : "Primary permission button: request access",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Continue and Allow Photo Access"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "继续并授权照片访问"
+          }
+        }
+      }
+    },
+    "permission.desc.default" : {
+      "comment" : "Permission page description: not yet determined",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "To fully back up your photos and videos and safely clean up backed-up items, PhotonSync needs Full Photo Access."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "为了完整备份手机照片与视频，并安全清理已备份项目，PhotonSync 需要照片完全访问权限。"
+          }
+        }
+      }
+    },
+    "permission.desc.denied" : {
+      "comment" : "Permission page description: denied or restricted",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "PhotonSync needs Full Photo Access to scan your library and back up photos and videos to your remote computer."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "PhotonSync 需要照片完全访问权限，才能扫描图库并将照片与视频备份到远程电脑。"
+          }
+        }
+      }
+    },
+    "permission.desc.limited" : {
+      "comment" : "Permission page description: limited access",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Only some photos are currently accessible. Switch to Full Access to back up your entire library and correctly identify backed-up items."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "当前仅允许访问部分照片。请切换到完全访问，才能完整备份图库并准确识别已备份项目。"
+          }
+        }
+      }
+    },
+    "permission.needsAccess" : {
+      "comment" : "Permission page: title",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Full Photo Access Required"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "需要访问所有照片"
+          }
+        }
+      }
+    },
+    "permission.reason.cleanupDetail" : {
+      "comment" : "Permission reason detail: cleanup",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Write access is required to invoke the system deletion flow after confirmation."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "需要照片写入权限，才能在确认后调用系统删除流程。"
+          }
+        }
+      }
+    },
+    "permission.reason.cleanupTitle" : {
+      "comment" : "Permission reason title: cleanup",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Safe Cleanup of Backed-Up Items"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "安全清理已备份项目"
+          }
+        }
+      }
+    },
+    "permission.reason.scanDetail" : {
+      "comment" : "Permission reason detail: library scan",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Identify all photos and videos, accurately count pending items, and avoid duplicate backups."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "识别所有照片与视频，正确统计待备份项目并避免重复备份。"
+          }
+        }
+      }
+    },
+    "permission.reason.scanTitle" : {
+      "comment" : "Permission reason title: library scan",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Full Library Scan"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "完整图库扫描"
+          }
+        }
+      }
+    },
+    "permission.warning.detail" : {
+      "comment" : "Permission warning body text",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Selecting 'Limited Access' prevents unselected photos from being backed up or cleaned up. Choose 'Full Access' in the system permission dialog or in Settings."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "选择「限制访问」会让未选中的照片无法备份或清理。请在系统权限弹窗或设置中选择「完全访问」。"
+          }
+        }
+      }
+    },
+    "permission.warning.limited" : {
+      "comment" : "Permission warning title when limited",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Limited Access Active"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "当前是有限访问"
+          }
+        }
+      }
+    },
+    "permission.warning.needsFull" : {
+      "comment" : "Permission warning title when not yet granted",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Please Select Full Access"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "请选择完全访问"
+          }
+        }
+      }
+    },
+    "phase.completed" : {
+      "comment" : "Backup phase: all items backed up successfully",
+      "extractionState" : "stale",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Backup Complete"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "备份完成"
+          }
+        }
+      }
+    },
+    "phase.completedWithFailures" : {
+      "comment" : "Backup phase: finished but some items failed",
+      "extractionState" : "stale",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Backup Complete — Some Items Failed"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "备份完成，部分项目失败"
+          }
+        }
+      }
+    },
+    "phase.connecting" : {
+      "comment" : "Backup phase: connecting to remote",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Connecting to Remote Computer"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在连接远程电脑"
+          }
+        }
+      }
+    },
+    "phase.connectionFailed" : {
+      "comment" : "Backup phase: connection failed",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Connection Failed"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "连接失败"
+          }
+        }
+      }
+    },
+    "phase.fetchingFromICloud" : {
+      "comment" : "Backup phase: downloading original from iCloud",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fetching Original from iCloud"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在从 iCloud 拉取原图"
+          }
+        }
+      }
+    },
+    "phase.idle" : {
+      "comment" : "Backup phase: idle / waiting",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Waiting to Upload"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "等待上传"
+          }
+        }
+      }
+    },
+    "phase.noPendingItems" : {
+      "comment" : "Backup phase: nothing left to back up",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nothing to Back Up"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "没有待备份项目"
+          }
+        }
+      }
+    },
+    "phase.paused" : {
+      "comment" : "Backup phase: backup paused by user",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Backup Paused"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "同步已暂停"
+          }
+        }
+      }
+    },
+    "phase.preparingResource" : {
+      "comment" : "Backup phase: preparing asset resource",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Preparing Resource"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在准备资源"
+          }
+        }
+      }
+    },
+    "phase.readingLocalAsset" : {
+      "comment" : "Backup phase: reading locally-stored photo/video",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reading Local Asset"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在读取照片原件"
+          }
+        }
+      }
+    },
+    "phase.saveFailed" : {
+      "comment" : "Backup phase: failed to save local state",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Failed to Save Local State"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "本地状态保存失败"
+          }
+        }
+      }
+    },
+    "phase.stopped" : {
+      "comment" : "Backup phase: backup stopped by user",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Backup Stopped"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "备份已停止"
+          }
+        }
+      }
+    },
+    "phase.uploading" : {
+      "comment" : "Backup phase: uploading to remote computer",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Uploading to Remote Computer"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在上传至远程电脑"
+          }
+        }
+      }
+    },
+    "phase.waitingToUpload" : {
+      "comment" : "Backup phase: connected, about to start uploading",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Waiting to Upload"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "等待上传"
+          }
+        }
+      }
+    },
+    "reconcile.cancelled" : {
+      "comment" : "Reconciliation was cancelled by user",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Remote backup verification cancelled. Previous state unchanged."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已取消远程备份校验，原状态未更改。"
+          }
+        }
+      }
+    },
+    "reconcile.dialog.iCloudNote" : {
+      "comment" : "iCloud note when iCloud download is enabled",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "iCloud originals download is enabled and may use cellular data."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已允许从 iCloud 下载原件，可能消耗较多蜂窝流量。"
+          }
+        }
+      }
+    },
+    "reconcile.dialog.later" : {
+      "comment" : "Button to dismiss reconciliation dialog",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Later"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "稍后"
+          }
+        }
+      }
+    },
+    "reconcile.dialog.localOnlyNote" : {
+      "comment" : "iCloud note when iCloud download is disabled",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Only locally available originals will be verified."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "仅校验已在本机可读取的原件。"
+          }
+        }
+      }
+    },
+    "reconcile.dialog.message %lld %@" : {
+      "comment" : "Confirmation dialog body. %lld = asset count, %@ = iCloud note",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Full verification reads up to %lld original files and checks the remote. %@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "完整校验最多会读取 %lld 项原件并检查远程文件。%@"
+          }
+        }
+      }
+    },
+    "reconcile.dialog.start" : {
+      "comment" : "Button to start full reconciliation",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Start Full Verification"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "开始完整校验"
+          }
+        }
+      }
+    },
+    "reconcile.dialog.title" : {
+      "comment" : "Confirmation dialog title for starting a full remote reconciliation",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verify Remote Backup?"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "校验远程备份？"
+          }
+        }
+      }
+    },
+    "reconcile.failed %@" : {
+      "comment" : "Reconciliation failed with error. %@ = error description",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verification failed, previous state unchanged: %@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "校验失败，原状态未更改：%@"
+          }
+        }
+      }
+    },
+    "reconcile.noPassword" : {
+      "comment" : "Reconciliation failed: no password saved for server",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verification failed: please save the SFTP password for this computer first."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "校验失败：请先保存这台远程电脑的 SFTP 密码。"
+          }
+        }
+      }
+    },
+    "reconcile.result %lld %lld %lld" : {
+      "comment" : "Reconciliation summary. %1$lld = matched, %2$lld = needs backup, %3$lld = unverifiable",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verification complete: %1$lld matched, %2$lld need backup, %3$lld unverifiable."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "校验完成：%1$lld 项一致，%2$lld 项需备份，%3$lld 项无法校验。"
+          }
+        }
+      }
+    },
+    "reconcile.skippedSuffix %lld %@" : {
+      "comment" : "Appended to reconciliation result when remote paths were skipped. %lld = count, %@ = sample paths",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : " Skipped %lld unrecognized remote entries (%@); those items were not changed."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : " 跳过 %lld 个无法识别的远程条目（%@）；相关项目未更改。"
+          }
+        }
+      }
+    },
+    "remoteActions.cancel" : {
+      "comment" : "Cancel reconciliation button",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cancel"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "取消"
+          }
+        }
+      }
+    },
+    "remoteActions.cancel.a11y" : {
+      "comment" : "Accessibility label for cancel reconciliation button",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cancel Remote Backup Verification"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "取消远程备份校验"
+          }
+        }
+      }
+    },
+    "remoteActions.changeComputer" : {
+      "comment" : "Remote actions: change computer button",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Change Backup Computer"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "更换备份电脑"
+          }
+        }
+      }
+    },
+    "remoteActions.navTitle" : {
+      "comment" : "Remote actions section title",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Remote Backup"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "远程备份"
+          }
+        }
+      }
+    },
+    "remoteActions.verify" : {
+      "comment" : "Remote actions: verify button title",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verify Backup Integrity"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "校验备份完整性"
+          }
+        }
+      }
+    },
+    "remoteActions.verifyDetail" : {
+      "comment" : "Remote actions: verify row detail",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Compare remote files with device originals"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "对比远程文件与手机原件"
+          }
+        }
+      }
+    },
+    "remoteActions.verifying" : {
+      "comment" : "Remote actions: verifying in progress",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verifying…"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在校验…"
+          }
+        }
+      }
+    },
+    "remoteActions.verifyingDetail %lld %lld" : {
+      "comment" : "Remote actions: verifying detail with progress. %1$lld = current, %2$lld = total",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Checking item %1$lld of %2$lld"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在检查第 %1$lld / %2$lld 项"
+          }
+        }
+      }
+    },
+    "serverConfig.defaultName" : {
+      "comment" : "Default name for a new server configuration",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "My Computer"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "我的电脑"
+          }
+        }
+      }
+    },
+    "serverEditor.btn.save" : {
+      "comment" : "Server editor: save button",
+      "extractionState" : "stale",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Save"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "保存"
+          }
+        }
+      }
+    },
+    "serverEditor.btn.test" : {
+      "comment" : "Server editor: test connection button",
+      "extractionState" : "stale",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Test Connection"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "测试连接"
+          }
+        }
+      }
+    },
+    "serverEditor.btn.testing" : {
+      "comment" : "Server editor: button while testing",
+      "extractionState" : "stale",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Testing…"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在测试"
+          }
+        }
+      }
+    },
+    "serverEditor.connectionFailed %@" : {
+      "comment" : "Result shown when test connection fails. %@ = error",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Connection failed: %@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "连接失败：%@"
+          }
+        }
+      }
+    },
+    "serverEditor.host.placeholder" : {
+      "comment" : "Server editor: host field placeholder",
+      "extractionState" : "stale",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "IP address or hostname"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "IP 地址或域名"
+          }
+        }
+      }
+    },
+    "serverEditor.password.keepPlaceholder" : {
+      "comment" : "Server editor: password field placeholder (password already saved)",
+      "extractionState" : "stale",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Leave empty to keep saved password"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "留空以保留已保存密码"
+          }
+        }
+      }
+    },
+    "serverEditor.password.placeholder" : {
+      "comment" : "Server editor: password field placeholder (no saved password)",
+      "extractionState" : "stale",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "SFTP password"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "SFTP 登录密码"
+          }
+        }
+      }
+    },
+    "serverEditor.saved" : {
+      "comment" : "Result shown after successfully saving server config",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Configuration saved to this device."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "配置已保存到本机。"
+          }
+        }
+      }
+    },
+    "serverEditor.saveFailed %@" : {
+      "comment" : "Result shown when save fails. %@ = error",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Save failed: %@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "保存失败：%@"
+          }
+        }
+      }
+    },
+    "serverEditor.section.login.footer" : {
+      "comment" : "Server editor: login section footer",
+      "extractionState" : "stale",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Password is saved securely in the iPhone Keychain. Default port is 22."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "密码会安全保存在 iPhone 钥匙串中。默认端口为 22。"
+          }
+        }
+      }
+    },
+    "serverEditor.section.login.header" : {
+      "comment" : "Server editor: login section header",
+      "extractionState" : "stale",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "SFTP Login"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "SFTP 登录信息"
+          }
+        }
+      }
+    },
+    "serverEditor.section.name.footer" : {
+      "comment" : "Server editor: name section footer",
+      "extractionState" : "stale",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Helps you quickly identify the destination during backup."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "方便你在备份时快速识别目标电脑。"
+          }
+        }
+      }
+    },
+    "serverEditor.section.name.header" : {
+      "comment" : "Server editor: name section header",
+      "extractionState" : "stale",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Computer Name"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "电脑名称"
+          }
+        }
+      }
+    },
+    "serverEditor.section.name.placeholder" : {
+      "comment" : "Server editor: name text field placeholder",
+      "extractionState" : "stale",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "e.g. Home Mac"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "例如：家里的 Mac"
+          }
+        }
+      }
+    },
+    "serverEditor.section.path.footer" : {
+      "comment" : "Server editor: base path section footer",
+      "extractionState" : "stale",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Relative to the SFTP user's home directory. Leave empty to use the home directory. The connection test verifies read/write access to this directory."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "相对于 SFTP 用户主目录；留空则使用主目录。测试连接会验证此目录的读写权限。"
+          }
+        }
+      }
+    },
+    "serverEditor.section.path.header" : {
+      "comment" : "Server editor: base path section header",
+      "extractionState" : "stale",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Backup Directory"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "备份目录"
+          }
+        }
+      }
+    },
+    "serverEditor.section.path.placeholder" : {
+      "comment" : "Server editor: base path field placeholder",
+      "extractionState" : "stale",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "e.g. iPhoneBackup"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "例如：iPhoneBackup"
+          }
+        }
+      }
+    },
+    "serverEditor.section.test.header" : {
+      "comment" : "Server editor: connection test section header",
+      "extractionState" : "stale",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Connection Test"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "连接测试"
+          }
+        }
+      }
+    },
+    "serverEditor.test.hint" : {
+      "comment" : "Server editor: test hint text before testing",
+      "extractionState" : "stale",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Test verifies login, directory creation, and file read/write/delete."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "测试会验证登录、目录创建、文件读写和删除。"
+          }
+        }
+      }
+    },
+    "serverEditor.username.placeholder" : {
+      "comment" : "Server editor: username field placeholder",
+      "extractionState" : "stale",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "SFTP username"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "SFTP 用户名"
+          }
+        }
+      }
+    },
+    "serverForm.cancel" : {
+      "comment" : "Cancel button in server form toolbar",
+      "extractionState" : "stale",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cancel"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "取消"
+          }
+        }
+      }
+    },
+    "serverForm.navTitle.add" : {
+      "comment" : "Navigation title for adding a new server",
+      "extractionState" : "stale",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Add Remote Computer"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "添加远程电脑"
+          }
+        }
+      }
+    },
+    "serverForm.navTitle.edit" : {
+      "comment" : "Navigation title for editing an existing server",
+      "extractionState" : "stale",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Edit Remote Computer"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "编辑远程电脑"
+          }
+        }
+      }
+    },
+    "serverManager.addButton.a11y" : {
+      "comment" : "Accessibility label for add button in toolbar",
+      "extractionState" : "stale",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Add Remote Computer"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "添加远程电脑"
+          }
+        }
+      }
+    },
+    "serverManager.basePath.home" : {
+      "comment" : "Shown when base path is empty (home directory)",
+      "extractionState" : "stale",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Target directory: home"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "目标目录：用户主目录"
+          }
+        }
+      }
+    },
+    "serverManager.defaultBadge" : {
+      "comment" : "Badge label for default server",
+      "extractionState" : "stale",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Default"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "默认"
+          }
+        }
+      }
+    },
+    "serverManager.empty" : {
+      "comment" : "Empty state title",
+      "extractionState" : "stale",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No Remote Computers"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "还没有远程电脑"
+          }
+        }
+      }
+    },
+    "serverManager.empty.addButton" : {
+      "comment" : "Button in empty state",
+      "extractionState" : "stale",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Add Remote Computer"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "添加远程电脑"
+          }
+        }
+      }
+    },
+    "serverManager.empty.detail" : {
+      "comment" : "Empty state description",
+      "extractionState" : "stale",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Add an SFTP computer and test its connection and directory read/write access."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "添加一台支持 SFTP 的电脑，再测试连接与目录读写权限。"
+          }
+        }
+      }
+    },
+    "serverManager.isDefault.a11y" : {
+      "comment" : "Accessibility label when already default",
+      "extractionState" : "stale",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Default Backup Computer"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "默认备份电脑"
+          }
+        }
+      }
+    },
+    "serverManager.navTitle" : {
+      "comment" : "Remote server manager navigation title",
+      "extractionState" : "stale",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Remote Computers"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "远程电脑"
+          }
+        }
+      }
+    },
+    "serverManager.section.info" : {
+      "comment" : "Section with protocol info",
+      "extractionState" : "stale",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Only SFTP (SSH) is supported"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "只支持 SFTP（SSH）"
+          }
+        }
+      }
+    },
+    "serverManager.section.info.detail" : {
+      "comment" : "Detail note about security",
+      "extractionState" : "stale",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Passwords are saved in the iOS Keychain. Only connect to servers you trust."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "登录密码保存在 iOS 钥匙串。建议只连接你信任的服务器。"
+          }
+        }
+      }
+    },
+    "serverManager.section.saved" : {
+      "comment" : "Section header for saved servers",
+      "extractionState" : "stale",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Saved Remote Computers"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已保存的远程电脑"
+          }
+        }
+      }
+    },
+    "serverManager.section.saved.footer" : {
+      "comment" : "Section footer for saved servers",
+      "extractionState" : "stale",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tap the circle on the right to set a default. You can still choose a different computer when starting a backup."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "点选右侧圆圈可设为默认目标。每次开始备份前仍可选择其他电脑。"
+          }
+        }
+      }
+    },
+    "serverManager.setDefault.a11y" : {
+      "comment" : "Accessibility label for set-as-default button",
+      "extractionState" : "stale",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Set as Default Backup Computer"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "设为默认备份电脑"
+          }
+        }
+      }
+    },
+    "serverManager.swipe.delete" : {
+      "comment" : "Swipe action: delete server",
+      "extractionState" : "stale",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Delete"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "删除"
+          }
+        }
+      }
+    },
+    "settings.about.foreground" : {
+      "comment" : "About row: keep app in foreground",
+      "extractionState" : "stale",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Keep the app in the foreground during backup; the screen will not lock while a backup is running."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "备份期间请让 App 保持在前台；备份运行时屏幕不会自动锁定。"
+          }
+        }
+      }
+    },
+    "settings.about.readOnly" : {
+      "comment" : "About row: read-only operation",
+      "extractionState" : "stale",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Only reads photos and writes to your computer. No albums are created or modified."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "只读取照片并写入你的电脑，不会新建或修改系统相簿。"
+          }
+        }
+      }
+    },
+    "settings.about.wholeLibrary" : {
+      "comment" : "About row: backs up entire library",
+      "extractionState" : "stale",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Backs up the entire system library. Photos in custom albums are not duplicated."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "按整个系统图库备份，自定义相簿中的照片不会重复备份。"
+          }
+        }
+      }
+    },
+    "settings.addServerHint" : {
+      "comment" : "Secondary label hint to add a server",
+      "extractionState" : "stale",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Add and test an SFTP computer"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "添加并测试一台 SFTP 电脑"
+          }
+        }
+      }
+    },
+    "settings.defaultTarget" : {
+      "comment" : "Label caption: default backup target",
+      "extractionState" : "stale",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Default Target"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "默认备份目标"
+          }
+        }
+      }
+    },
+    "settings.errorLog" : {
+      "comment" : "Row label for error log",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Error Log"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "错误日志"
+          }
+        }
+      }
+    },
+    "settings.errorLog.detail" : {
+      "comment" : "Row secondary label for error log",
+      "extractionState" : "stale",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "View errors recorded on this device"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "查看保存在本机的错误记录"
+          }
+        }
+      }
+    },
+    "settings.iCloudDownload" : {
+      "comment" : "Toggle label: download iCloud originals",
+      "extractionState" : "stale",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Download iCloud Originals"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "下载 iCloud 原图"
+          }
+        }
+      }
+    },
+    "settings.iCloudDownload.detail" : {
+      "comment" : "Toggle secondary label",
+      "extractionState" : "stale",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Download originals not stored on this device during backup"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "备份时下载尚未存储在本机的照片与视频原件"
+          }
+        }
+      }
+    },
+    "settings.navTitle" : {
+      "comment" : "Navigation title for settings page",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Settings"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "设置"
+          }
+        }
+      }
+    },
+    "settings.noServer" : {
+      "comment" : "Placeholder when no server is configured",
+      "extractionState" : "stale",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No remote computer added"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "尚未添加远程电脑"
+          }
+        }
+      }
+    },
+    "settings.photoPermission" : {
+      "comment" : "Row label for photo permission",
+      "extractionState" : "stale",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Photo Access"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "照片权限"
+          }
+        }
+      }
+    },
+    "settings.photoPermission.full" : {
+      "comment" : "Permission status: full access",
+      "extractionState" : "stale",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "All Photos"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "所有照片"
+          }
+        }
+      }
+    },
+    "settings.photoPermission.limited" : {
+      "comment" : "Permission status: needs full access",
+      "extractionState" : "stale",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Full Access Required"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "需要完整权限"
+          }
+        }
+      }
+    },
+    "settings.section.about" : {
+      "comment" : "Section header: about backup method",
+      "extractionState" : "stale",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "About the Backup Method"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "关于备份方式"
+          }
+        }
+      }
+    },
+    "settings.section.backupTo" : {
+      "comment" : "Section header: backup destination",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Back Up To"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "备份到"
+          }
+        }
+      }
+    },
+    "settings.section.backupTo.footer" : {
+      "comment" : "Section footer: backup destination",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tap to manage remote computers or set the default destination. You can still choose a different computer when starting a backup."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "点按管理远程电脑或设置默认目标。开始备份时仍可选择其他电脑。"
+          }
+        }
+      }
+    },
+    "settings.section.content" : {
+      "comment" : "Section header: backup content options",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Backup Content"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "备份内容"
+          }
+        }
+      }
+    },
+    "settings.section.content.footer" : {
+      "comment" : "Section footer: backup content",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Recommended when using 'Optimize iPhone Storage'. Downloading iCloud originals may increase data usage and backup time."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "使用「优化 iPhone 储存空间」时建议开启。下载 iCloud 原件可能增加网络流量和等待时间。"
+          }
+        }
+      }
+    },
+    "settings.section.diagnostics" : {
+      "comment" : "Section header: diagnostics",
+      "extractionState" : "stale",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Diagnostics"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "诊断"
+          }
+        }
+      }
+    },
+    "settings.section.library" : {
+      "comment" : "Section header: photo library",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Library"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "图库"
+          }
+        }
+      }
+    },
+    "settings.section.library.footer.idle" : {
+      "comment" : "Library section footer when idle",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Library updates automatically. New or deleted photos and videos are synced automatically. Tap \"Photo Access\" to open system settings."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "图库会自动更新。新增或删除照片、视频后，备份清单会自动同步。点按「照片权限」可前往系统设置更改。"
+          }
+        }
+      }
+    },
+    "settings.section.library.footer.scanning" : {
+      "comment" : "Library section footer when scanning",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Scanning library. New or deleted photos and videos are synced automatically. Tap \"Photo Access\" to open system settings."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在扫描图库。新增或删除照片、视频后，备份清单会自动同步。点按「照片权限」可前往系统设置更改。"
+          }
+        }
+      }
+    },
+    "settings.serverCount %lld" : {
+      "comment" : "Server count label. %lld = number",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld computers"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld 台"
+          }
+        }
+      }
+    },
+    "SFTP · %@:%lld" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "SFTP · %1$@:%2$lld"
+          }
+        }
+      }
+    },
+    "SFTP 用户名" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "SFTP username"
+          }
+        }
+      }
+    },
+    "SFTP 登录信息" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "SFTP credentials"
+          }
+        }
+      }
+    },
+    "SFTP 登录密码" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "SFTP password"
+          }
+        }
+      }
+    },
+    "SFTP 远程电脑" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "SFTP remote computer"
+          }
+        }
+      }
+    },
+    "sftp.error.invalidHost" : {
+      "comment" : "SFTP connection error: host field is empty or invalid",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Please enter a valid SFTP host address."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "请输入有效的 SFTP 主机地址。"
+          }
+        }
+      }
+    },
+    "sftp.error.missingCredentials" : {
+      "comment" : "SFTP connection error: port / username / password missing",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Please enter a valid port, username, and password."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "请填写有效端口、用户名和密码。"
+          }
+        }
+      }
+    },
+    "sftp.error.verificationFailed" : {
+      "comment" : "SFTP connection error: round-trip file verification failed",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "File verification failed. The remote directory may not be fully readable/writable."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "测试文件校验失败，远程目录可能无法正确读写。"
+          }
+        }
+      }
+    },
+    "sftp.storage.directoryDepthExceeded %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Remote directory depth exceeds the safety limit: %@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "远程目录层级超过安全上限：%@"
+          }
+        }
+      }
+    },
+    "sftp.storage.fileNotOpen" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The SFTP file stream is not open."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "SFTP 文件流未打开。"
+          }
+        }
+      }
+    },
+    "sftp.storage.notConnected" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "SFTP is not connected."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "SFTP 尚未连接。"
+          }
+        }
+      }
+    },
+    "sftp.testSuccess %@" : {
+      "comment" : "Connection test succeeded. %@ = destination path",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Connection successful; %@ is readable and writable."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "连接成功；%@ 可读写。"
+          }
+        }
+      }
+    },
+    "sftp.testSuccessPrefix" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Connection successful;"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "连接成功；"
+          }
+        }
+      }
+    },
+    "statusPanel.addComputer" : {
+      "comment" : "Placeholder destination name when no server exists",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Add a Remote Computer"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "添加一台远程电脑"
+          }
+        }
+      }
+    },
+    "statusPanel.backupTo" : {
+      "comment" : "Caption above destination name in status panel",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Back Up To"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "备份到"
+          }
+        }
+      }
+    },
+    "statusPanel.btn.noPending" : {
+      "comment" : "Button label when nothing to back up",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nothing to Back Up"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "暂无待备份文件"
+          }
+        }
+      }
+    },
+    "statusPanel.btn.pause" : {
+      "comment" : "Button: pause backup",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pause Backup"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "暂停备份"
+          }
+        }
+      }
+    },
+    "statusPanel.btn.powerSavingA11y" : {
+      "comment" : "Accessibility label for OLED power saving button",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Switch to OLED Power-Saving Display"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "切换到 OLED 省电显示"
+          }
+        }
+      }
+    },
+    "statusPanel.btn.resume" : {
+      "comment" : "Button: resume backup",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Resume Backup"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "继续备份"
+          }
+        }
+      }
+    },
+    "statusPanel.btn.retrySave" : {
+      "comment" : "Button: retry saving backup state",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Retry Saving State"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "重试保存状态"
+          }
+        }
+      }
+    },
+    "statusPanel.btn.startBackup" : {
+      "comment" : "Button: start backup",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Start Backup"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "开始备份"
+          }
+        }
+      }
+    },
+    "statusPanel.btn.stopA11y" : {
+      "comment" : "Accessibility label for stop backup button",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stop Backup"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "停止备份"
+          }
+        }
+      }
+    },
+    "statusPanel.currentItem.finished" : {
+      "comment" : "Current item text when backup has finished",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Backup session ended"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "备份任务已结束"
+          }
+        }
+      }
+    },
+    "statusPanel.currentItem.preparing" : {
+      "comment" : "Current item text while preparing",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Preparing photos and videos…"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在准备照片与视频…"
+          }
+        }
+      }
+    },
+    "statusPanel.iCloudProgress.label" : {
+      "comment" : "Label next to iCloud progress bar",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fetching original from iCloud"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在从 iCloud 获取原图"
+          }
+        }
+      }
+    },
+    "statusPanel.metric.failed" : {
+      "comment" : "Metric title: failed items",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Failed"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "失败"
+          }
+        }
+      }
+    },
+    "statusPanel.metric.speed" : {
+      "comment" : "Metric title: transfer speed",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Speed"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "速度"
+          }
+        }
+      }
+    },
+    "statusPanel.metric.speed.value %@" : {
+      "comment" : "Speed value with /s suffix. %@ = formatted byte count",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@/s"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@/秒"
+          }
+        }
+      }
+    },
+    "statusPanel.metric.uploaded" : {
+      "comment" : "Metric title: bytes uploaded this session",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Uploaded"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "本次已上传"
+          }
+        }
+      }
+    },
+    "statusPanel.noServerDesc" : {
+      "comment" : "Secondary description when no server configured",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No SFTP server configured"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "目前还没有配置 SFTP 服务器"
+          }
+        }
+      }
+    },
+    "statusPanel.progress.done %lld %lld" : {
+      "comment" : "Progress counter. %1$lld = processed, %2$lld = total",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Done %1$lld / %2$lld"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "完成 %1$lld / %2$lld 项"
+          }
+        }
+      }
+    },
+    "statusPanel.progress.remaining %lld" : {
+      "comment" : "Remaining items counter. %lld = count",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld remaining"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "剩余 %lld 项"
+          }
+        }
+      }
+    },
+    "statusPanel.resumeHint" : {
+      "comment" : "Hint shown in progress panel when paused",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Will resume from the current file when unpaused"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "继续后将从当前文件接着传"
+          }
+        }
+      }
+    },
+    "statusPanel.status.completed" : {
+      "comment" : "Status title: completed successfully",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Backup Complete"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "备份完成"
+          }
+        }
+      }
+    },
+    "statusPanel.status.completedWithFailures" : {
+      "comment" : "Status title: completed with some failures",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Backup Complete — Some Items Failed"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "备份完成，部分项目失败"
+          }
+        }
+      }
+    },
+    "statusPanel.status.inProgress" : {
+      "comment" : "Status title: backup in progress",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Backing Up"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在备份"
+          }
+        }
+      }
+    },
+    "statusPanel.status.paused" : {
+      "comment" : "Status title: paused",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Paused"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已暂停"
+          }
+        }
+      }
+    },
+    "statusPanel.status.saveFailed" : {
+      "comment" : "Status title: local save failed",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Failed to Save Local State"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "本地状态保存失败"
+          }
+        }
+      }
+    },
+    "statusPanel.status.stopped" : {
+      "comment" : "Status title: stopped",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Backup Stopped"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "备份已停止"
+          }
+        }
+      }
+    },
+    "statusPanel.uploadingLabel" : {
+      "comment" : "Small label shown while transferring to remote",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Transferring to remote computer"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在向远程电脑传输文件"
+          }
+        }
+      }
+    },
+    "tab.backup" : {
+      "comment" : "Tab bar: Backup tab label",
+      "extractionState" : "stale",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Backup"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "备份"
+          }
+        }
+      }
+    },
+    "tab.cleanup" : {
+      "comment" : "Tab bar: Cleanup tab label",
+      "extractionState" : "stale",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cleanup"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "清理"
+          }
+        }
+      }
+    },
+    "tab.settings" : {
+      "comment" : "Tab bar: Settings tab label",
+      "extractionState" : "stale",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Settings"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "设置"
+          }
+        }
+      }
+    },
+    "transfer.readSpeedExceeded" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The resource verification read speed was abnormal. Please try again."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "校验读取速度异常，请重试。"
+          }
+        }
+      }
+    },
+    "transfer.readTooFast" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The read speed exceeded the upload speed. Please retry this item."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "读取速度超过上传速度，请重试此项目。"
+          }
+        }
+      }
+    },
+    "transfer.resourceReadFailed %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Failed to read photo resource: %@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "读取照片资源失败：%@"
+          }
+        }
+      }
+    },
+    "transfer.resourceStreamInvalid" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The photo resource stream is in an invalid state."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "照片资源流状态异常。"
+          }
+        }
+      }
+    },
+    "下载 iCloud 原图" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Download iCloud originals"
+          }
+        }
+      }
+    },
+    "例如：iPhoneBackup" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "For example: iPhoneBackup"
+          }
+        }
+      }
+    },
+    "例如：家里的 Mac" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "For example: My Mac"
+          }
+        }
+      }
+    },
+    "保存" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Save"
+          }
+        }
+      }
+    },
+    "关于备份方式" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "About backups"
+          }
+        }
+      }
+    },
+    "关闭" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Close"
+          }
+        }
+      }
+    },
+    "删除" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Delete"
+          }
+        }
+      }
+    },
+    "取消" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cancel"
+          }
+        }
+      }
+    },
+    "只支持 SFTP（SSH）" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "SFTP (SSH) only"
+          }
+        }
+      }
+    },
+    "只读取照片并写入你的电脑，不会新建或修改系统相簿。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Photos are only read and copied to your computer. System albums are never created or modified."
+          }
+        }
+      }
+    },
+    "图库为空" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your library is empty"
+          }
+        }
+      }
+    },
+    "备份" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Backup"
+          }
+        }
+      }
+    },
+    "备份时下载尚未存储在本机的照片与视频原件" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Download photo and video originals that are not stored on this device during backup"
+          }
+        }
+      }
+    },
+    "备份时请让 App 保持在前台。照片只会写入你的电脑，不会改动系统相簿。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Keep the app in the foreground during backup. Photos are copied only to your computer; your system library will not be changed."
+          }
+        }
+      }
+    },
+    "备份期间请让 App 保持在前台；备份运行时屏幕不会自动锁定。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Keep the app in the foreground during backup. The screen will not auto-lock while a backup is running."
+          }
+        }
+      }
+    },
+    "备份目录" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Backup folder"
+          }
+        }
+      }
+    },
+    "好" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OK"
+          }
+        }
+      }
+    },
+    "完成" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Done"
+          }
+        }
+      }
+    },
+    "完整校验最多会读取 %lld 项原件并检查远程文件。%@" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A full verification may read up to %1$lld original assets and check the remote files. %2$@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "完整校验最多会读取 %1$lld 项原件并检查远程文件。%2$@"
+          }
+        }
+      }
+    },
+    "密码会安全保存在 iPhone 钥匙串中。默认端口为 22。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your password is securely stored in iPhone Keychain. The default port is 22."
+          }
+        }
+      }
+    },
+    "已上传 %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Uploaded %@"
+          }
+        }
+      }
+    },
+    "已保存的远程电脑" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Saved remote computers"
+          }
+        }
+      }
+    },
+    "已备份" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Backed up"
+          }
+        }
+      }
+    },
+    "已备份的%@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Backed-up %@"
+          }
+        }
+      }
+    },
+    "开始完整校验" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Start full verification"
+          }
+        }
+      }
+    },
+    "所有照片" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "All Photos"
+          }
+        }
+      }
+    },
+    "按整个系统图库备份，自定义相簿中的照片不会重复备份。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Backups include the entire system photo library. Photos in custom albums are not backed up more than once."
+          }
+        }
+      }
+    },
+    "提示" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Notice"
+          }
+        }
+      }
+    },
+    "方便你在备份时快速识别目标电脑。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Use a name that helps you identify this computer when choosing a backup destination."
+          }
+        }
+      }
+    },
+    "无法读取备份状态" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Could not load backup status"
+          }
+        }
+      }
+    },
+    "暂停" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pause"
+          }
+        }
+      }
+    },
+    "更换备份电脑" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Change backup computer"
+          }
+        }
+      }
+    },
+    "未备份的%@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Not backed up: %@"
+          }
+        }
+      }
+    },
+    "查看保存在本机的错误记录" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "View error logs stored on this device"
+          }
+        }
+      }
+    },
+    "校验备份完整性" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verify backup integrity"
+          }
+        }
+      }
+    },
+    "校验远程备份？" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verify remote backup?"
+          }
+        }
+      }
+    },
+    "正在测试" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Testing…"
+          }
+        }
+      }
+    },
+    "正在读取照片与视频…" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Loading photos and videos…"
+          }
+        }
+      }
+    },
+    "测试会验证登录、目录创建、文件读写和删除。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The test checks sign-in, folder creation, file read/write, and deletion."
+          }
+        }
+      }
+    },
+    "测试连接" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Test connection"
+          }
+        }
+      }
+    },
+    "添加一台支持 SFTP 的电脑，再测试连接与目录读写权限。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Add a computer that supports SFTP, then test the connection and folder access."
+          }
+        }
+      }
+    },
+    "添加并测试一台 SFTP 电脑" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Add and test an SFTP computer"
+          }
+        }
+      }
+    },
+    "添加远程电脑" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Add remote computer"
+          }
+        }
+      }
+    },
+    "清理" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cleanup"
+          }
+        }
+      }
+    },
+    "点选右侧圆圈可设为默认目标。每次开始备份前仍可选择其他电脑。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tap the circle on the right to set the default destination. You can still choose another computer before each backup."
+          }
+        }
+      }
+    },
+    "照片与视频（%lld）" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Photos and Videos (%lld)"
+          }
+        }
+      }
+    },
+    "照片权限" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Photo Access"
+          }
+        }
+      }
+    },
+    "电脑名称" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Computer name"
+          }
+        }
+      }
+    },
+    "留空以保留已保存密码" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Leave blank to keep the saved password"
+          }
+        }
+      }
+    },
+    "登录密码保存在 iOS 钥匙串。建议只连接你信任的服务器。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The password is stored in iOS Keychain. Only connect to servers you trust."
+          }
+        }
+      }
+    },
+    "相对于 SFTP 用户主目录；留空则使用主目录。测试连接会验证此目录的读写权限。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Relative to the SFTP user’s home folder; leave blank to use the home folder. The connection test checks read and write access to this folder."
+          }
+        }
+      }
+    },
+    "稍后" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Later"
+          }
+        }
+      }
+    },
+    "管理或添加远程电脑" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Manage or add remote computers"
+          }
+        }
+      }
+    },
+    "继续" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Resume"
+          }
+        }
+      }
+    },
+    "编辑远程电脑" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Edit remote computer"
+          }
+        }
+      }
+    },
+    "设为默认备份电脑" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Set as default backup computer"
+          }
+        }
+      }
+    },
+    "设置" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Settings"
+          }
+        }
+      }
+    },
+    "诊断" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Diagnostics"
+          }
+        }
+      }
+    },
+    "请选择默认备份目标电脑。选择会保存为下次默认目标，也可在设置中更改。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choose a default backup destination. Your choice will be saved for next time and can be changed in Settings."
+          }
+        }
+      }
+    },
+    "还没有远程电脑" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No remote computers yet"
+          }
+        }
+      }
+    },
+    "远程电脑" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Remote computers"
+          }
+        }
+      }
+    },
+    "连接测试" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Connection test"
+          }
+        }
+      }
+    },
+    "选择备份目标" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choose backup destination"
+          }
+        }
+      }
+    },
+    "需要完整权限" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Full access required"
+          }
+        }
+      }
+    },
+    "默认" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Default"
+          }
+        }
+      }
+    },
+    "默认备份电脑" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Default backup computer"
+          }
+        }
+      }
+    },
+    "默认备份目标" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Default backup destination"
+          }
+        }
+      }
+    }
+  },
+  "version" : "1.0"
+}

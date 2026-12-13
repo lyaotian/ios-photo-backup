@@ -1,0 +1,5 @@
+CFBundleDisplayName = "记忆归档";
+CFBundleName = "记忆归档";
+NSLocalNetworkUsageDescription = "用于发现并连接您局域网内的个人电脑或存储设备以传输备份文件。";
+NSPhotoLibraryAddUsageDescription = "用于在您确认后删除已备份的照片和视频。";
+NSPhotoLibraryUsageDescription = "用于读取您的所有照片和视频以备份至远程电脑，并在您主动确认后一键清理已备份的本地文件。";

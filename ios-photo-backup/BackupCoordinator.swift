@@ -48,7 +48,7 @@ final class BackupCoordinator: ObservableObject {
         let underlyingError: Error
 
         var errorDescription: String? {
-            "本地备份状态保存失败：\(underlyingError.localizedDescription)"
+            String(format: NSLocalizedString("backup.persistenceError %@", comment: ""), underlyingError.localizedDescription)
         }
     }
 
@@ -163,11 +163,11 @@ final class BackupCoordinator: ObservableObject {
             isStopped = true
             progress.phase = .stopped
         } catch let error as BackupPersistenceError {
-            AppErrorLogStore.shared.record(category: "备份状态保存", error: error)
+            AppErrorLogStore.shared.record(category: String(localized: "errorLog.category.backupState"), error: error)
             progress.errorMessage = error.localizedDescription
             progress.phase = .saveFailed
         } catch {
-            AppErrorLogStore.shared.record(category: "备份任务", error: error)
+            AppErrorLogStore.shared.record(category: String(localized: "errorLog.category.backupTask"), error: error)
             progress.errorMessage = error.localizedDescription
             progress.phase = .connectionFailed
         }
@@ -178,11 +178,11 @@ final class BackupCoordinator: ObservableObject {
                     progress.phase = .completed(hasFailures: progress.failedCount > 0)
                 }
             } catch let error as BackupPersistenceError {
-                AppErrorLogStore.shared.record(category: "备份状态保存", error: error)
+                AppErrorLogStore.shared.record(category: String(localized: "errorLog.category.backupState"), error: error)
                 progress.errorMessage = error.localizedDescription
                 progress.phase = .saveFailed
             } catch {
-                AppErrorLogStore.shared.record(category: "备份状态保存", error: error)
+                AppErrorLogStore.shared.record(category: String(localized: "errorLog.category.backupState"), error: error)
                 progress.errorMessage = error.localizedDescription
                 progress.phase = .saveFailed
             }
@@ -203,8 +203,8 @@ final class BackupCoordinator: ObservableObject {
             progress.phase = .completed(hasFailures: progress.failedCount > 0)
             return true
         } catch {
-            AppErrorLogStore.shared.record(category: "重试保存备份状态", error: error)
-            progress.errorMessage = "重试保存备份状态失败：\(error.localizedDescription)"
+            AppErrorLogStore.shared.record(category: String(localized: "errorLog.category.retryBackupState"), error: error)
+            progress.errorMessage = String(format: NSLocalizedString("backup.retryPersistenceError %@", comment: ""), error.localizedDescription)
             return false
         }
     }
@@ -224,15 +224,15 @@ final class BackupCoordinator: ObservableObject {
         }
         let fetch = PHAsset.fetchAssets(withLocalIdentifiers: [record.localIdentifier], options: fetchOptions)
         guard let asset = fetch.firstObject else {
-            let message = "照片已不在系统图库中。"
-            AppErrorLogStore.shared.record(category: "备份项目", message: message)
+            let message = String(localized: "backup.assetGone")
+            AppErrorLogStore.shared.record(category: String(localized: "errorLog.category.backupAsset"), message: message)
             return .failed(message: message)
         }
         progress.currentItem = displayName(for: asset)
         let resources = PHAssetResource.assetResources(for: asset)
         guard !resources.isEmpty else {
-            let message = "没有可读取的照片资源。"
-            AppErrorLogStore.shared.record(category: "备份项目", message: message)
+            let message = String(localized: "backup.noResources")
+            AppErrorLogStore.shared.record(category: String(localized: "errorLog.category.backupAsset"), message: message)
             return .failed(message: message)
         }
 
@@ -284,13 +284,13 @@ final class BackupCoordinator: ObservableObject {
             return .completed(bytes: progress.currentAssetBytes)
         } catch is CancellationError {
             record.status = .pending
-            record.errorMessage = "备份已停止。"
+            record.errorMessage = String(localized: "backup.cancelledMessage")
             throw CancellationError()
         } catch {
             let message = allowICloudDownload
-                ? error.localizedDescription
-                : "\(error.localizedDescription) 若原件仅存储在 iCloud，请在设置中开启「备份 iCloud 文件」后重试。"
-            AppErrorLogStore.shared.record(category: "备份项目", error: error)
+                ? String(format: NSLocalizedString("backup.iCloudError %@", comment: ""), error.localizedDescription)
+                : String(format: NSLocalizedString("backup.localOnlyError %@", comment: ""), error.localizedDescription)
+            AppErrorLogStore.shared.record(category: String(localized: "errorLog.category.backupAsset"), error: error)
             return .failed(message: message)
         }
     }
@@ -359,9 +359,9 @@ final class BackupCoordinator: ObservableObject {
     }
 
     private func displayName(for asset: PHAsset) -> String {
-        let kind = asset.mediaType == .video ? "视频" : "照片"
-        guard let date = asset.creationDate else { return "\(kind) · 日期未知" }
-        return "\(kind) · \(date.formatted(date: .abbreviated, time: .shortened))"
+        let kind = String(localized: asset.mediaType == .video ? "asset.video" : "asset.photo")
+        let date = asset.creationDate?.formatted(date: .abbreviated, time: .shortened) ?? String(localized: "asset.unknownDate")
+        return String(format: NSLocalizedString("asset.displayName %@ %@", comment: ""), kind, date)
     }
 
     private func append(_ component: String, to path: String) -> String {

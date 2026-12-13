@@ -146,7 +146,7 @@ struct ios_photo_backupApp: App {
         do {
             return try ModelContainer(for: schema, configurations: [modelConfiguration])
         } catch {
-            AppErrorLogStore.shared.record(category: "应用数据初始化", error: error)
+            AppErrorLogStore.shared.record(category: String(localized: "errorLog.category.appDataInitialization"), error: error)
             fatalError("Could not create ModelContainer: \(error)")
         }
     }()
