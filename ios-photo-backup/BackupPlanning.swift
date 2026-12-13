@@ -41,7 +41,11 @@ enum BackupPlanning {
     }
 
     nonisolated static func fileNames(for resources: [BackupResourceDescriptor], creationDate: Date?, localIdentifier: String) -> [String] {
-        let base = datePrefix(creationDate) + "_" + shortIdentifier(localIdentifier)
+        let base = datePrefix(creationDate) + "_" + identifierDigest(localIdentifier)
+        return resourceFileNames(for: resources, base: base)
+    }
+
+    nonisolated private static func resourceFileNames(for resources: [BackupResourceDescriptor], base: String) -> [String] {
         let extensions = resources.map { safeExtension($0.fileExtension) }
         let counts = Dictionary(grouping: extensions, by: { $0 }).mapValues(\.count)
         var seen: [String: Int] = [:]
@@ -64,10 +68,9 @@ enum BackupPlanning {
         return formatter.string(from: date)
     }
 
-    nonisolated private static func shortIdentifier(_ identifier: String) -> String {
-        let component = identifier.split(separator: "/").first.map(String.init) ?? identifier
-        let safe = component.filter { $0.isLetter || $0.isNumber }
-        return String(safe.prefix(8)).uppercased()
+    nonisolated private static func identifierDigest(_ identifier: String) -> String {
+        let digest = SHA256.hash(data: Data(identifier.utf8))
+        return digest.map { String(format: "%02x", $0) }.joined()
     }
 
     nonisolated private static func safeExtension(_ value: String) -> String {

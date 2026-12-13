@@ -44,7 +44,32 @@ struct BackupPlanningTests {
             creationDate: date,
             localIdentifier: "AB12CD34-extra/0"
         )
-        #expect(names == ["20240203_040506_AB12CD34.heic", "20240203_040506_AB12CD34.mov"])
+        let stems = names.map { URL(fileURLWithPath: $0).deletingPathExtension().lastPathComponent }
+        #expect(stems[0] == stems[1])
+        #expect(names.map { URL(fileURLWithPath: $0).pathExtension } == ["heic", "mov"])
+        #expect(stems[0].hasPrefix("20240203_040506_"))
+    }
+
+    @Test func differentAssetsWithSameShortIdentifierPrefixGetDistinctNames() {
+        let resources = [BackupResourceDescriptor(fileExtension: "jpeg", kind: "photo")]
+        let date = Date(timeIntervalSince1970: 1_704_000_000)
+        let first = BackupPlanning.fileNames(
+            for: resources,
+            creationDate: date,
+            localIdentifier: "AB12CD34-first/0"
+        )
+        let second = BackupPlanning.fileNames(
+            for: resources,
+            creationDate: date,
+            localIdentifier: "AB12CD34-second/0"
+        )
+
+        #expect(first[0] != second[0])
+        #expect(first == BackupPlanning.fileNames(
+            for: resources,
+            creationDate: date,
+            localIdentifier: "AB12CD34-first/0"
+        ))
     }
 
     @Test func repeatedExtensionsGetUniqueSanitizedNames() {
@@ -56,7 +81,9 @@ struct BackupPlanningTests {
             creationDate: nil,
             localIdentifier: "ab-cd/1"
         )
-        #expect(names == ["UnknownDate_ABCD_photooriginal_1.jpeg", "UnknownDate_ABCD_adjustmentdata_2.jpeg"])
+        #expect(names.allSatisfy { $0.hasPrefix("UnknownDate_") })
+        #expect(names[0].hasSuffix("_photooriginal_1.jpeg"))
+        #expect(names[1].hasSuffix("_adjustmentdata_2.jpeg"))
         #expect(Set(names).count == names.count)
     }
 
