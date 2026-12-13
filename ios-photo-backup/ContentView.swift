@@ -48,6 +48,7 @@ struct ContentView: View {
     }
     private var backupButtonHint: String {
         if backupCoordinator.isRunning { return "备份进度会显示在此页面，可随时暂停或继续。" }
+        if backupCoordinator.hasPendingSaveRetry { return "备份状态尚未保存，请先重试保存后再开始新的备份。" }
         if isLoadingDashboard { return "正在加载备份清单…" }
         if dashboardSummary.pendingCount == 0 {
             return dashboardSummary.assetCount == 0 ? "图库中没有可备份的照片或视频。" : "所有照片与视频均已备份。"
@@ -147,7 +148,9 @@ struct ContentView: View {
             UIApplication.shared.isIdleTimerDisabled = showingPowerSavingDisplay || (isRunning && !backupCoordinator.isPaused)
             if !isRunning {
                 runDeferredLibraryScanIfNeeded()
-                refreshDashboardSummary(reason: "backup-finished")
+                if !backupCoordinator.hasPendingSaveRetry {
+                    refreshDashboardSummary(reason: "backup-finished")
+                }
             }
         }
         .onChange(of: isReconciling) { _, isReconciling in
@@ -214,6 +217,12 @@ struct ContentView: View {
                         backupButtonHint: backupButtonHint,
                         onChooseDestination: chooseDestination,
                         onBeginBackup: beginBackupSelection,
+                        onRetrySave: {
+                            if backupCoordinator.retryPendingSave() {
+                                runDeferredLibraryScanIfNeeded()
+                                refreshDashboardSummary(reason: "backup-save-retried")
+                            }
+                        },
                         onShowPowerSaving: {
                             lastUserInteractionAt = Date()
                             showingPowerSavingDisplay = true
@@ -389,6 +398,10 @@ struct ContentView: View {
     }
 
     private func beginBackupSelection() {
+        guard !backupCoordinator.hasPendingSaveRetry else {
+            alertMessage = "备份状态尚未保存，请先重试保存。"
+            return
+        }
         guard !isScanning, !isReconciling else {
             alertMessage = "图库或远程校验正在更新，请稍后再开始备份。"
             return
@@ -406,6 +419,10 @@ struct ContentView: View {
     }
 
     @MainActor private func startBackup(to server: ServerConfiguration) async {
+        guard !backupCoordinator.hasPendingSaveRetry else {
+            alertMessage = "备份状态尚未保存，请先重试保存。"
+            return
+        }
         guard !isScanning, !isReconciling, !isLoadingDashboard else {
             alertMessage = "图库或远程校验正在更新，请稍后再开始备份。"
             return
@@ -441,13 +458,18 @@ struct ContentView: View {
                 context: modelContext
             )
         } catch {
+            AppErrorLogStore.shared.record(category: "备份准备", error: error)
             alertMessage = "无法准备「\(server.name)」的备份：\(error.localizedDescription)"
         }
     }
 
     @MainActor private func reconcileSelectedServer(identifier: String? = nil) async {
         let server = identifier.flatMap { id in servers.first { $0.credentialIdentifier == id } } ?? selectedServer
-        guard let server, !isReconciling, !isScanning, !backupCoordinator.isRunning else { return }
+        guard let server,
+              !isReconciling,
+              !isScanning,
+              !backupCoordinator.isRunning,
+              !backupCoordinator.hasPendingSaveRetry else { return }
         guard let password = try? KeychainCredentialStore.password(account: server.credentialIdentifier),
               !password.isEmpty else {
             reconciliationMessage = "校验失败：请先保存这台远程电脑的 SFTP 密码。"
@@ -502,6 +524,7 @@ struct ContentView: View {
         } catch is CancellationError {
             reconciliationMessage = "已取消远程备份校验，原状态未更改。"
         } catch {
+            AppErrorLogStore.shared.record(category: "远程备份校验", error: error)
             reconciliationMessage = "校验失败，原状态未更改：\(error.localizedDescription)"
         }
         isReconciling = false
@@ -586,6 +609,22 @@ struct ContentView: View {
                     Text("备份内容")
                 } footer: {
                     Text("使用“优化 iPhone 储存空间”时建议开启。下载 iCloud 原件可能增加网络流量和等待时间。")
+                }
+                Section("诊断") {
+                    NavigationLink {
+                        ErrorLogView()
+                    } label: {
+                        HStack(spacing: 12) {
+                            SettingsSymbolBadge(symbol: "exclamationmark.triangle", tint: .orange)
+                            VStack(alignment: .leading, spacing: 4) {
+                                Text("错误日志")
+                                Text("查看保存在本机的错误记录")
+                                    .font(.caption)
+                                    .foregroundStyle(.secondary)
+                            }
+                        }
+                        .padding(.vertical, 4)
+                    }
                 }
                 Section("关于备份方式") {
                     VStack(alignment: .leading, spacing: 10) {
@@ -799,6 +838,10 @@ struct ContentView: View {
 
     private func scanLibrary() {
         guard authorization == .authorized else { return }
+        guard !backupCoordinator.hasPendingSaveRetry else {
+            scanAfterDatabaseActivity = true
+            return
+        }
         guard !backupCoordinator.isRunning, !isReconciling else {
             scanAfterDatabaseActivity = true
             LaunchDiagnostics.event("PhotoLibrary.ScanDeferred")
@@ -840,6 +883,7 @@ struct ContentView: View {
                 LaunchDiagnostics.end("SwiftData.SynchronizeLibraryRecords", databaseSyncInterval)
             } catch {
                 LaunchDiagnostics.end("SwiftData.SynchronizeLibraryRecords", databaseSyncInterval)
+                AppErrorLogStore.shared.record(category: "图库扫描", error: error)
                 LaunchDiagnostics.log("Photo library database sync failed: \(String(describing: type(of: error)))")
                 alertMessage = "图库索引保存失败：\(error.localizedDescription)"
             }
@@ -854,6 +898,7 @@ struct ContentView: View {
     }
 
     private func refreshDashboardSummary(reason: String) {
+        guard !backupCoordinator.hasPendingSaveRetry else { return }
         let requestID = UUID()
         dashboardRequestID = requestID
         isLoadingDashboard = true
@@ -871,7 +916,7 @@ struct ContentView: View {
                     serverIdentifier: serverIdentifier,
                     destinationFingerprint: fingerprint
                 )
-                guard dashboardRequestID == requestID else { return }
+                guard dashboardRequestID == requestID, !backupCoordinator.hasPendingSaveRetry else { return }
                 dashboardSummary = summary
                 isLoadingDashboard = false
                 LaunchDiagnostics.log(
@@ -883,6 +928,7 @@ struct ContentView: View {
                 }
             } catch {
                 guard dashboardRequestID == requestID else { return }
+                AppErrorLogStore.shared.record(category: "备份统计", error: error)
                 isLoadingDashboard = false
                 LaunchDiagnostics.log("Dashboard summary failed: \(String(describing: type(of: error)))")
                 alertMessage = "读取备份统计失败：\(error.localizedDescription)"
@@ -894,6 +940,7 @@ struct ContentView: View {
         guard scanAfterDatabaseActivity,
               !isScanning,
               !isReconciling,
+              !backupCoordinator.hasPendingSaveRetry,
               !backupCoordinator.isRunning else { return }
         scanAfterDatabaseActivity = false
         scanLibrary()
@@ -905,7 +952,13 @@ struct ContentView: View {
             PHAssetChangeRequest.deleteAssets(result)
         } completionHandler: { success, error in
             Task { @MainActor in
-                guard success else { alertMessage = error?.localizedDescription ?? "删除未获允许，项目状态保持不变。"; return }
+                guard success else {
+                    if let error {
+                        AppErrorLogStore.shared.record(category: "照片删除", error: error)
+                    }
+                    alertMessage = error?.localizedDescription ?? "删除未获允许，项目状态保持不变。"
+                    return
+                }
                 let libraryIndex = BackupLibraryIndex(modelContainer: modelContext.container)
                 do {
                     try await libraryIndex.markLocallyDeleted(Set(identifiers))
@@ -913,6 +966,7 @@ struct ContentView: View {
                     refreshDashboardSummary(reason: "assets-deleted")
                     alertMessage = "已请求系统删除确认。已备份记录已更新。"
                 } catch {
+                    AppErrorLogStore.shared.record(category: "照片删除记录更新", error: error)
                     alertMessage = "照片已删除，但更新本地备份记录失败：\(error.localizedDescription)"
                 }
             }
@@ -922,6 +976,83 @@ struct ContentView: View {
     private func openSettings() {
         guard let url = URL(string: UIApplication.openSettingsURLString) else { return }
         UIApplication.shared.open(url)
+    }
+}
+
+private struct ErrorLogView: View {
+    @State private var entries = AppErrorLogStore.shared.load()
+    @State private var showingClearConfirmation = false
+    @State private var clearError: String?
+
+    var body: some View {
+        List {
+            if entries.isEmpty {
+                ContentUnavailableView(
+                    "暂无错误日志",
+                    systemImage: "checkmark.circle",
+                    description: Text("应用发生错误时，记录会保存在此设备。")
+                )
+            } else {
+                ForEach(entries) { entry in
+                    VStack(alignment: .leading, spacing: 6) {
+                        HStack {
+                            Text(entry.category)
+                                .font(.subheadline.weight(.semibold))
+                            Spacer()
+                            Text(entry.timestamp.formatted(date: .abbreviated, time: .standard))
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                        }
+                        Text(entry.message)
+                            .font(.footnote)
+                            .foregroundStyle(.secondary)
+                            .textSelection(.enabled)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                    .padding(.vertical, 4)
+                }
+            }
+        }
+        .listStyle(.insetGrouped)
+        .navigationTitle("错误日志")
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            ToolbarItem(placement: .topBarTrailing) {
+                Button("清除") {
+                    showingClearConfirmation = true
+                }
+                .disabled(entries.isEmpty)
+            }
+        }
+        .confirmationDialog(
+            "清除所有错误日志？",
+            isPresented: $showingClearConfirmation,
+            titleVisibility: .visible
+        ) {
+            Button("清除日志", role: .destructive) {
+                do {
+                    try AppErrorLogStore.shared.clear()
+                    entries = []
+                } catch {
+                    clearError = error.localizedDescription
+                }
+            }
+            Button("取消", role: .cancel) {}
+        }
+        .alert(
+            "无法清除错误日志",
+            isPresented: Binding(
+                get: { clearError != nil },
+                set: { if !$0 { clearError = nil } }
+            )
+        ) {
+            Button("好", role: .cancel) { clearError = nil }
+        } message: {
+            Text(clearError ?? "")
+        }
+        .onAppear {
+            entries = AppErrorLogStore.shared.load()
+        }
     }
 }
 
@@ -1231,6 +1362,7 @@ private struct CleanupPage: View {
             )
             selectedIdentifiers.formIntersection(Set(assets.map(\.localIdentifier)))
         } catch {
+            AppErrorLogStore.shared.record(category: "清理列表加载", error: error)
             loadError = error.localizedDescription
         }
         isLoading = false
@@ -1670,6 +1802,7 @@ private struct GalleryPreviewView: View {
                 destinationFingerprint: destinationFingerprint
             )
         } catch {
+            AppErrorLogStore.shared.record(category: "图库浏览", error: error)
             loadError = error.localizedDescription
             isLoading = false
             return
@@ -1909,6 +2042,7 @@ private struct ServerEditor: View {
             connectionResult = "配置已保存到本机。"
             onSaved?()
         } catch {
+            AppErrorLogStore.shared.record(category: "远程电脑配置保存", error: error)
             connectionResult = "保存失败：\(error.localizedDescription)"
         }
     }
@@ -1930,6 +2064,7 @@ private struct ServerEditor: View {
             )
             connectionResult = try await SFTPConnectionService.test(details: details)
         } catch {
+            AppErrorLogStore.shared.record(category: "SFTP 连接测试", error: error)
             connectionResult = "连接失败：\(error.localizedDescription)"
         }
         isTesting = false
@@ -1959,6 +2094,7 @@ private struct BackupStatusPanel: View {
     let backupButtonHint: String
     let onChooseDestination: () -> Void
     let onBeginBackup: () -> Void
+    let onRetrySave: () -> Void
     let onShowPowerSaving: () -> Void
 
     private var processedCount: Int { progress.finishedCount + progress.failedCount }
@@ -2031,6 +2167,15 @@ private struct BackupStatusPanel: View {
                     .buttonStyle(.bordered)
                     .tint(.primary)
                     .accessibilityLabel("切换到 OLED 省电显示")
+                } else if coordinator.hasPendingSaveRetry {
+                    Button(action: onRetrySave) {
+                        Label("重试保存状态", systemImage: "arrow.clockwise")
+                            .font(.headline)
+                            .frame(maxWidth: .infinity)
+                            .padding(.vertical, 12)
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .tint(.orange)
                 } else {
                     Button(action: onBeginBackup) {
                         Label(
@@ -2157,6 +2302,7 @@ private struct BackupStatusPanel: View {
 
     private var statusTitle: String {
         if coordinator.isPaused { return "已暂停" }
+        if coordinator.hasPendingSaveRetry { return "本地状态保存失败" }
         if coordinator.isFinished { return progress.failedCount == 0 ? "备份完成" : "备份完成，部分项目失败" }
         return "正在备份"
     }
@@ -2170,12 +2316,14 @@ private struct BackupStatusPanel: View {
 
     private var statusSymbol: String {
         if coordinator.isPaused { return "pause.circle.fill" }
+        if coordinator.hasPendingSaveRetry { return "exclamationmark.triangle.fill" }
         if coordinator.isFinished { return progress.failedCount == 0 ? "checkmark.circle.fill" : "exclamationmark.circle.fill" }
         return "arrow.up.circle.fill"
     }
 
     private var statusTint: Color {
         if coordinator.isPaused { return .orange }
+        if coordinator.hasPendingSaveRetry { return .red }
         if coordinator.isFinished { return progress.failedCount == 0 ? .green : .orange }
         return .blue
     }

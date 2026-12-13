@@ -166,3 +166,23 @@ struct BackupPlanningTests {
         #expect(summary.completedBytes == 123)
     }
 }
+
+struct AppErrorLogStoreTests {
+    @Test @MainActor func errorLogsPersistAndCanBeCleared() throws {
+        let directory = FileManager.default.temporaryDirectory
+            .appendingPathComponent(UUID().uuidString, isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: directory) }
+
+        let fileURL = directory.appendingPathComponent("ErrorLogs.json")
+        let store = AppErrorLogStore(fileURL: fileURL)
+        store.record(category: "测试", message: "模拟错误")
+
+        let reloadedStore = AppErrorLogStore(fileURL: fileURL)
+        #expect(reloadedStore.load().count == 1)
+        #expect(reloadedStore.load().first?.category == "测试")
+        #expect(reloadedStore.load().first?.message == "模拟错误")
+
+        try reloadedStore.clear()
+        #expect(reloadedStore.load().isEmpty)
+    }
+}

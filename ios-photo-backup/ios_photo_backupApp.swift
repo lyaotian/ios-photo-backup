@@ -9,6 +9,105 @@ import SwiftUI
 import SwiftData
 import os
 
+struct AppErrorLogEntry: Codable, Identifiable {
+    let id: UUID
+    let timestamp: Date
+    let category: String
+    let message: String
+}
+
+@MainActor
+final class AppErrorLogStore {
+    static let shared = AppErrorLogStore()
+
+    private let lock = NSLock()
+    private let logger = Logger(
+        subsystem: Bundle.main.bundleIdentifier ?? "ios-photo-backup",
+        category: "Errors"
+    )
+    private let fileURL: URL?
+    private var storedEntries: [AppErrorLogEntry] = []
+    private let maximumEntryCount = 500
+
+    private convenience init() {
+        self.init(fileURL: FileManager.default.urls(
+            for: .applicationSupportDirectory,
+            in: .userDomainMask
+        ).first?.appendingPathComponent("ErrorLogs.json"))
+    }
+
+    init(fileURL: URL?) {
+        self.fileURL = fileURL
+
+        guard let fileURL, FileManager.default.fileExists(atPath: fileURL.path) else { return }
+        do {
+            storedEntries = try JSONDecoder().decode(
+                [AppErrorLogEntry].self,
+                from: Data(contentsOf: fileURL)
+            )
+        } catch {
+            logger.error("Failed to load local error log: \(error.localizedDescription, privacy: .private)")
+        }
+    }
+
+    func record(category: String, error: Error) {
+        record(category: category, message: error.localizedDescription)
+    }
+
+    func record(category: String, message: String) {
+        logger.error("[\(category, privacy: .public)] \(message, privacy: .private)")
+        lock.lock()
+        defer { lock.unlock() }
+
+        storedEntries.append(AppErrorLogEntry(
+            id: UUID(),
+            timestamp: Date(),
+            category: category,
+            message: message
+        ))
+        if storedEntries.count > maximumEntryCount {
+            storedEntries.removeFirst(storedEntries.count - maximumEntryCount)
+        }
+        do {
+            try persistEntries()
+        } catch {
+            logger.error("Failed to persist local error log: \(error.localizedDescription, privacy: .private)")
+        }
+    }
+
+    func load() -> [AppErrorLogEntry] {
+        lock.lock()
+        defer { lock.unlock() }
+        return storedEntries.sorted { $0.timestamp > $1.timestamp }
+    }
+
+    func clear() throws {
+        lock.lock()
+        defer { lock.unlock() }
+
+        let previousEntries = storedEntries
+        storedEntries = []
+        do {
+            try persistEntries()
+        } catch {
+            storedEntries = previousEntries
+            throw error
+        }
+    }
+
+    private func persistEntries() throws {
+        guard let fileURL else {
+            throw CocoaError(.fileNoSuchFile)
+        }
+        try FileManager.default.createDirectory(
+            at: fileURL.deletingLastPathComponent(),
+            withIntermediateDirectories: true
+        )
+        let data = try JSONEncoder().encode(storedEntries)
+        try data.write(to: fileURL, options: .atomic)
+    }
+}
+
 enum LaunchDiagnostics {
     private static let subsystem = Bundle.main.bundleIdentifier ?? "ios-photo-backup"
     private static let signposter = OSSignposter(subsystem: subsystem, category: "Launch")
@@ -47,6 +146,7 @@ struct ios_photo_backupApp: App {
         do {
             return try ModelContainer(for: schema, configurations: [modelConfiguration])
         } catch {
+            AppErrorLogStore.shared.record(category: "应用数据初始化", error: error)
             fatalError("Could not create ModelContainer: \(error)")
         }
     }()

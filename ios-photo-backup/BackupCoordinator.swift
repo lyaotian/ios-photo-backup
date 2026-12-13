@@ -31,14 +31,25 @@ final class BackupCoordinator: ObservableObject {
     @Published private(set) var isRunning = false
     @Published private(set) var isPaused = false
     @Published private(set) var isFinished = false
+    @Published private(set) var hasPendingSaveRetry = false
     let progress = BackupProgressState()
 
     private let streamer = PhotoResourceStreamer()
     private let photoLibrary = PHAssetResourceManager.default()
     private var pauseGate = BackupPauseGate()
+    private var pendingRecordUpdates: [PendingRecordUpdate] = []
+    private var pendingSaveContext: ModelContext?
     private var phaseBeforePause = "等待上传"
     private var lastSpeedSampleAt = Date()
     private var lastSpeedSampleBytes: Int64 = 0
+
+    private struct BackupPersistenceError: LocalizedError {
+        let underlyingError: Error
+
+        var errorDescription: String? {
+            "本地备份状态保存失败：\(underlyingError.localizedDescription)"
+        }
+    }
 
     private enum UploadOutcome {
         case completed(bytes: Int64)
@@ -77,7 +88,7 @@ final class BackupCoordinator: ObservableObject {
         allowICloudDownload: Bool,
         context: ModelContext
     ) async {
-        guard !isRunning else { return }
+        guard !isRunning, !hasPendingSaveRetry else { return }
         reset()
         isRunning = true
         progress.destinationName = destinationName
@@ -100,7 +111,7 @@ final class BackupCoordinator: ObservableObject {
                 .filter { $0.serverIdentifier == serverIdentifier }
                 .map { ($0.assetIdentifier, $0) }
         )
-        var pendingRecordUpdates: [PendingRecordUpdate] = []
+        var transferDidFinish = false
         do {
             progress.phase = "正在连接远程电脑"
             try await client.connect()
@@ -137,23 +148,57 @@ final class BackupCoordinator: ObservableObject {
                     outcome: outcome
                 ))
                 if pendingRecordUpdates.count >= 20 {
-                    apply(pendingRecordUpdates, destinationFingerprint: destinationFingerprint, context: context)
-                    pendingRecordUpdates.removeAll(keepingCapacity: true)
-                    try? context.save()
+                    try savePendingUpdates(destinationFingerprint: destinationFingerprint, context: context)
                 }
             }
-            progress.phase = progress.failedCount == 0 ? "备份完成" : "备份完成，部分项目失败"
+            transferDidFinish = true
         } catch is CancellationError {
             progress.phase = "备份已停止"
+        } catch let error as BackupPersistenceError {
+            AppErrorLogStore.shared.record(category: "备份状态保存", error: error)
+            progress.errorMessage = error.localizedDescription
+            progress.phase = "本地状态保存失败"
         } catch {
+            AppErrorLogStore.shared.record(category: "备份任务", error: error)
             progress.errorMessage = error.localizedDescription
             progress.phase = "连接失败"
         }
-        apply(pendingRecordUpdates, destinationFingerprint: destinationFingerprint, context: context)
-        try? context.save()
+        if !hasPendingSaveRetry {
+            do {
+                try savePendingUpdates(destinationFingerprint: destinationFingerprint, context: context)
+                if transferDidFinish {
+                    progress.phase = progress.failedCount == 0 ? "备份完成" : "备份完成，部分项目失败"
+                }
+            } catch let error as BackupPersistenceError {
+                AppErrorLogStore.shared.record(category: "备份状态保存", error: error)
+                progress.errorMessage = error.localizedDescription
+                progress.phase = "本地状态保存失败"
+            } catch {
+                AppErrorLogStore.shared.record(category: "备份状态保存", error: error)
+                progress.errorMessage = error.localizedDescription
+                progress.phase = "本地状态保存失败"
+            }
+        }
         await client.disconnect()
         isRunning = false
         isFinished = true
+    }
+
+    func retryPendingSave() -> Bool {
+        guard hasPendingSaveRetry, let context = pendingSaveContext else { return false }
+        do {
+            try context.save()
+            pendingRecordUpdates.removeAll(keepingCapacity: true)
+            pendingSaveContext = nil
+            hasPendingSaveRetry = false
+            progress.errorMessage = nil
+            progress.phase = progress.failedCount == 0 ? "备份完成" : "备份完成，部分项目失败"
+            return true
+        } catch {
+            AppErrorLogStore.shared.record(category: "重试保存备份状态", error: error)
+            progress.errorMessage = "重试保存备份状态失败：\(error.localizedDescription)"
+            return false
+        }
     }
 
     private func upload(
@@ -171,12 +216,16 @@ final class BackupCoordinator: ObservableObject {
         }
         let fetch = PHAsset.fetchAssets(withLocalIdentifiers: [record.localIdentifier], options: fetchOptions)
         guard let asset = fetch.firstObject else {
-            return .failed(message: "照片已不在系统图库中。")
+            let message = "照片已不在系统图库中。"
+            AppErrorLogStore.shared.record(category: "备份项目", message: message)
+            return .failed(message: message)
         }
         progress.currentItem = displayName(for: asset)
         let resources = PHAssetResource.assetResources(for: asset)
         guard !resources.isEmpty else {
-            return .failed(message: "没有可读取的照片资源。")
+            let message = "没有可读取的照片资源。"
+            AppErrorLogStore.shared.record(category: "备份项目", message: message)
+            return .failed(message: message)
         }
 
         do {
@@ -233,6 +282,7 @@ final class BackupCoordinator: ObservableObject {
             let message = allowICloudDownload
                 ? error.localizedDescription
                 : "\(error.localizedDescription) 若原件仅存储在 iCloud，请在设置中开启「备份 iCloud 文件」后重试。"
+            AppErrorLogStore.shared.record(category: "备份项目", error: error)
             return .failed(message: message)
         }
     }
@@ -259,6 +309,21 @@ final class BackupCoordinator: ObservableObject {
                 update.record.status = .failed
                 update.record.errorMessage = message
             }
+        }
+    }
+
+    private func savePendingUpdates(
+        destinationFingerprint: String,
+        context: ModelContext
+    ) throws {
+        apply(pendingRecordUpdates, destinationFingerprint: destinationFingerprint, context: context)
+        do {
+            try context.save()
+            pendingRecordUpdates.removeAll(keepingCapacity: true)
+        } catch {
+            pendingSaveContext = context
+            hasPendingSaveRetry = true
+            throw BackupPersistenceError(underlyingError: error)
         }
     }
 
