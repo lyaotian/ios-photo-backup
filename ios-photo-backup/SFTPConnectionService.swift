@@ -1,6 +1,7 @@
 import Foundation
 import Citadel
 import NIO
+import Network
 
 struct SFTPConnectionDetails: Sendable {
     let host: String
@@ -8,10 +9,12 @@ struct SFTPConnectionDetails: Sendable {
     let username: String
     let password: String
     let basePath: String
+    var allowsCellularAccess = false
 }
 
 enum SFTPConnectionService {
     static func test(details: SFTPConnectionDetails) async throws -> String {
+        try await NetworkAccessPolicy.requireAvailablePath(allowsCellularAccess: details.allowsCellularAccess)
         guard !details.host.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
             throw SFTPConnectionError.invalidHost
         }
@@ -59,6 +62,54 @@ enum SFTPConnectionService {
         } catch {
             try? await ssh.close()
             throw error
+        }
+    }
+
+    enum NetworkAccessPolicy {
+        enum NetworkError: LocalizedError {
+            case unavailable
+            case wifiRequired
+
+            var errorDescription: String? {
+                switch self {
+                case .unavailable:
+                    return String(localized: "network.error.unavailable")
+                case .wifiRequired:
+                    return String(localized: "network.error.wifiRequired")
+                }
+            }
+        }
+
+        static func requireAvailablePath(allowsCellularAccess: Bool) async throws {
+            let monitor = NWPathMonitor()
+            try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, Error>) in
+                monitor.pathUpdateHandler = { path in
+                    monitor.pathUpdateHandler = nil
+                    monitor.cancel()
+                    guard path.status == .satisfied else {
+                        continuation.resume(throwing: NetworkError.unavailable)
+                        return
+                    }
+                    guard isAllowed(
+                        status: path.status,
+                        usesWiFi: path.usesInterfaceType(.wifi),
+                        allowsCellularAccess: allowsCellularAccess
+                    ) else {
+                        continuation.resume(throwing: NetworkError.wifiRequired)
+                        return
+                    }
+                    continuation.resume()
+                }
+                monitor.start(queue: DispatchQueue(label: "NetworkAccessPolicy.path"))
+            }
+        }
+
+        nonisolated static func isAllowed(
+            status: NWPath.Status,
+            usesWiFi: Bool,
+            allowsCellularAccess: Bool
+        ) -> Bool {
+            status == .satisfied && (allowsCellularAccess || usesWiFi)
         }
     }
 

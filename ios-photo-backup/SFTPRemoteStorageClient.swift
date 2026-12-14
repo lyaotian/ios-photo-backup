@@ -30,6 +30,9 @@ actor SFTPRemoteStorageClient: RemoteStorageClient {
     }
 
     func connect(createRootIfNeeded: Bool) async throws {
+        try await SFTPConnectionService.NetworkAccessPolicy.requireAvailablePath(
+            allowsCellularAccess: details.allowsCellularAccess
+        )
         let sshClient = try await SSHClient.connect(
             host: details.host,
             port: details.port,

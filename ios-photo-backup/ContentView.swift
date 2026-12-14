@@ -13,6 +13,7 @@ struct ContentView: View {
     @Query(sort: \ServerConfiguration.name) private var servers: [ServerConfiguration]
     @AppStorage("selectedBackupServerID") private var selectedServerID = ""
     @AppStorage("backupICloudFiles") private var backupICloudFiles = false
+    @AppStorage("allowsCellularAccess") private var allowsCellularAccess = false
     @State private var isPreparingLaunch = true
     @State private var selection = 0
     @State private var authorization = PHPhotoLibrary.authorizationStatus(for: .readWrite)
@@ -445,7 +446,8 @@ struct ContentView: View {
                 port: server.port,
                 username: server.username.trimmingCharacters(in: .whitespacesAndNewlines),
                 password: password,
-                basePath: server.basePath
+                basePath: server.basePath,
+                allowsCellularAccess: allowsCellularAccess
             )
             showingPowerSavingDisplay = false
             lastUserInteractionAt = Date()
@@ -493,7 +495,8 @@ struct ContentView: View {
             port: server.port,
             username: server.username.trimmingCharacters(in: .whitespacesAndNewlines),
             password: password,
-            basePath: server.basePath
+            basePath: server.basePath,
+            allowsCellularAccess: allowsCellularAccess
         )
         let service = BackupReconciliationService()
         let client = SFTPRemoteStorageClient(details: details)
@@ -589,6 +592,23 @@ struct ContentView: View {
                     Text(String(localized: "settings.section.backupTo"))
                 } footer: {
                     Text(String(localized: "settings.section.backupTo.footer"))
+                }
+                Section {
+                    Toggle(isOn: $allowsCellularAccess) {
+                        HStack(spacing: 12) {
+                            SettingsSymbolBadge(symbol: "antenna.radiowaves.left.and.right", tint: .blue)
+                            VStack(alignment: .leading, spacing: 4) {
+                                Text("允许使用移动数据")
+                                Text("关闭时，备份、校验和连接测试仅在 Wi-Fi 下启动")
+                                    .font(.caption)
+                                    .foregroundStyle(.secondary)
+                            }
+                        }
+                    }
+                } header: {
+                    Text("网络")
+                } footer: {
+                    Text("仅 Wi-Fi 模式下没有 Wi-Fi 连接时，远程操作将无法开始。此设置不影响 iCloud 原片下载，后者的移动数据使用仍受 iOS 系统设置控制。")
                 }
                 Section {
                     Button(action: openSettings) {
@@ -1915,6 +1935,7 @@ private struct GalleryDetailView: View {
 private struct ServerEditor: View {
     @Environment(\.modelContext) private var modelContext
     @Bindable var server: ServerConfiguration
+    @AppStorage("allowsCellularAccess") private var allowsCellularAccess = false
     private let onCreate: ((ServerConfiguration) -> Void)?
     @State private var password = ""
     @State private var isTesting = false
@@ -2069,7 +2090,8 @@ private struct ServerEditor: View {
                 port: server.port,
                 username: server.username.trimmingCharacters(in: .whitespacesAndNewlines),
                 password: secret,
-                basePath: server.basePath
+                basePath: server.basePath,
+                allowsCellularAccess: allowsCellularAccess
             )
             connectionResult = try await SFTPConnectionService.test(details: details)
         } catch {

@@ -2062,6 +2062,40 @@
         }
       }
     },
+    "network.error.unavailable" : {
+      "comment" : "Displayed when no network path is available for an SFTP operation",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No network connection is available."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "当前没有可用的网络连接。"
+          }
+        }
+      }
+    },
+    "network.error.wifiRequired" : {
+      "comment" : "Displayed when cellular access is disabled and the active network is not Wi-Fi",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "You’re using cellular data. Connect to Wi-Fi or allow cellular data in Settings."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "当前使用的是移动数据。请连接 Wi-Fi，或在设置中允许使用移动数据。"
+          }
+        }
+      }
+    },
     "permission.button.openSettings" : {
       "comment" : "Primary permission button: open settings",
       "localizations" : {
@@ -4734,6 +4768,16 @@
         }
       }
     },
+    "仅 Wi-Fi 模式下没有 Wi-Fi 连接时，远程操作将无法开始。此设置不影响 iCloud 原片下载，后者的移动数据使用仍受 iOS 系统设置控制。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "When Wi-Fi-only mode is on, remote operations can’t start without Wi-Fi. This setting doesn’t affect iCloud original downloads; their cellular use is controlled by iOS settings."
+          }
+        }
+      }
+    },
     "例如：iPhoneBackup" : {
       "localizations" : {
         "en" : {
@@ -4764,6 +4808,16 @@
         }
       }
     },
+    "允许使用移动数据" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Allow Cellular Data"
+          }
+        }
+      }
+    },
     "关于备份方式" : {
       "localizations" : {
         "en" : {
@@ -4780,6 +4834,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Close"
+          }
+        }
+      }
+    },
+    "关闭时，备份、校验和连接测试仅在 Wi-Fi 下启动" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "When off, backups, verification, and connection tests start only on Wi-Fi."
           }
         }
       }
@@ -5282,6 +5346,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Edit remote computer"
+          }
+        }
+      }
+    },
+    "网络" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Network"
           }
         }
       }
